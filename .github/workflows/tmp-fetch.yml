@@ -1,0 +1,23 @@
+# Vorübergehend: lädt KI-Bilder von Higgsfield als Artefakt (wird danach wieder gelöscht)
+name: tmp-fetch
+on:
+  push:
+    branches: [claude/christmas-market-qr-order-form-uyljb3]
+    paths: [.github/workflows/tmp-fetch.yml]
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          mkdir out && cd out
+          B=https://d8j0ntlcm91z4.cloudfront.net/user_3CXoLYFoTNdXhanDZaujcqC6PRY
+          curl -fsSL -o mileen2.png $B/hf_20261202_215004_095d8525-3bf0-43e7-bd02-0e5ba5ffc56f.png
+          curl -fsSL -o mileen1.png $B/hf_20261202_215004_ebf81de3-b9ca-4e85-a880-215e6a907694.png
+          curl -fsSL -o insp_a.png $B/hf_20261202_214143_8d6dc43e-4e2d-4fb4-9648-1b37b26a18f9.png
+          curl -fsSL -o insp_b.png $B/hf_20261202_214143_7fc4b7ed-f4b1-40fb-9c4b-17c590f507b9.png
+          ls -la
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bilder
+          path: out
+          retention-days: 1
