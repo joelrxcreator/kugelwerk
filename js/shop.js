@@ -134,7 +134,7 @@
           <div class="l3">Weihnachtsmarkt</div>
         </div>
         <div class="hero-media">
-          <img src="img/hero.jpg" alt="Weiße 3D-gedruckte Weihnachtskugeln mit Namen am Tannenbaum" onerror="this.remove()">
+          <img src="img/hero.jpg?v=2" alt="Weiße 3D-gedruckte Weihnachtskugeln mit Namen am Tannenbaum" onerror="this.remove()">
           <span class="hero-badge"><span class="dot"></span>Live hier am Stand 3D-gedruckt</span>
         </div>
         <h1>Deine Baumkugel<br>mit deinem Namen</h1>

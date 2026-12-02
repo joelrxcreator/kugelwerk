@@ -19,7 +19,7 @@ oder die IDs unten direkt als `medias[].value` verwenden. Higgsfield-Job-IDs dü
 ## In der App benutzte Bilder (`img/`)
 | Datei | Inhalt |
 |---|---|
-| `hero.jpg` | KI (Nano Banana, echte Fotos als Referenz): 3 Kugeln „Emma“ (Herzen), „Lukas“ (Sterne), „Mia“ (Glanzsterne) am verschneiten Baum, echter Foto-Look · Job `62018af1-de58-40fe-906e-356e0be11169` |
+| `hero.jpg` | KI (Nano Banana 2.1): 3 Kugeln „Mileen“ (Herzen), „Lukas“ (Sterne), „Mia“ (Glanzsterne) am verschneiten Baum, echter Foto-Look. Mileen nach dem echten `produktfoto.webp` · Job `564e4ae7-6ce0-49d3-9e09-d419c93bc537`. Vorher „Emma“ (Job `62018af1-…`), von Joel verworfen. |
 | `v-herzen.jpg` | KI (Nano Banana 2.1, echtes Foto „Mileen“ als Referenz): „Mileen“ mit Herz-Paaren am verschneiten Baum · Job `59adb423-e8e4-4361-9c64-ec9d1b08e068` (`-s` = klein, `-m` = Ausschnitt Herzpaar). Vorher „Emma“ (Job `1bb8f367-…`), von Joel verworfen. |
 | `v-sterne.jpg`, `v-glanzsterne.jpg`, `v-schneeflocken.jpg`, `v-pfoten.jpg` | Ausschnitte der echten Fotos (Jimmy, Joel, Paul, Leni) |
 | `v-*-s.jpg` / `v-*-m.jpg` | kleine Vorschaubilder / nur das Motiv als Ausschnitt |
