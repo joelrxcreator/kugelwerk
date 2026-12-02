@@ -1,0 +1,39 @@
+# Referenzbilder (für KI-Bilder, z. B. Higgsfield / Nano Banana)
+
+Alle Bilder hier dürfen als Referenz benutzt werden. Für **Produktfotos immer zuerst die echten Fotos** nehmen.
+Higgsfield: Repo-Bilder per `media_import_url` mit `https://raw.githubusercontent.com/joelrxcreator/kugelwerk/main/<Pfad>` importieren,
+oder die IDs unten direkt als `medias[].value` verwenden. Higgsfield-Job-IDs dürfen ebenfalls als Referenz eingesetzt werden.
+
+## Echte Fotos (`docs/referenz/`)
+| Datei | Inhalt | Higgsfield-ID |
+|---|---|---|
+| `produktfoto.webp` | Echt: 2 weiße Kugeln „Devin“ (5-zackige Sterne) + „Mileen“ (Herz-Paare), verschneiter Baum, goldene Kugel | `2d648b61-affa-467f-b728-281ce73c5beb` |
+| `etsy-pfoten.webp` | Echt: „Leni“ mit Pfoten, dunkler verschneiter Baum | – |
+| `etsy-schneeflocken.webp` | Echt: „Paul“ mit Schneeflocken, goldene Kugel dahinter | `0bd138dd-d80b-4f6c-a853-555d4f03b5d0` |
+| `etsy-glanzsterne.webp` | Echt: „Joel“ mit Glanzsternen (4-zackig) | `85be0ede-540a-4b02-8444-5fdf35e19528` |
+| `etsy-sterne.webp` | Echt: „Jimmy“ mit Sternen (2 Umriss, 2 gefüllt), schräg fotografiert | `6aad2dfd-9496-4314-be32-f1bb26b29ef3` |
+| `etsy-schnee-glanz.webp` | Echt: 2 Kugeln „Tanja“ (Schneeflocken) + „Joel“ (Glanzsterne) | `99dbc6dd-dbab-45d1-99f0-5a9332df4fa8` |
+| `vorlagen-bambu.webp` | Screenshot Bambu Studio: die 5 Vorlagen **ohne Namen** (Schneeflocken, Pfoten, Glanzsterne, Sterne, Herzen) | `aa580ac4-df56-4ef0-a9d1-043849733bc6` |
+| `flyer.webp` | Flyer „Lohmarer Familien- und Kunsthandwerker Weihnachtsmarkt“ (Design, Farben, Logos) | – |
+
+## In der App benutzte Bilder (`img/`)
+| Datei | Inhalt |
+|---|---|
+| `hero.jpg` | KI (Nano Banana, echte Fotos als Referenz): 3 Kugeln „Emma“ (Herzen), „Lukas“ (Sterne), „Mia“ (Glanzsterne) am verschneiten Baum, echter Foto-Look · Job `62018af1-de58-40fe-906e-356e0be11169` |
+| `v-herzen.jpg` | KI (echter Foto-Look): „Emma“ mit Herz-Paaren · Job `1bb8f367-1f7d-4084-bfd9-3b2e5f6424aa` |
+| `v-sterne.jpg`, `v-glanzsterne.jpg`, `v-schneeflocken.jpg`, `v-pfoten.jpg` | Ausschnitte der echten Fotos (Jimmy, Joel, Paul, Leni) |
+| `v-*-s.jpg` / `v-*-m.jpg` | kleine Vorschaubilder / nur das Motiv als Ausschnitt |
+| `mbg-logo.svg` | Logo MBG Lohmar (aus dem Flyer vektorisiert) |
+| `brush.png` | beiger Pinselstrich aus dem Flyer |
+
+## Frühere KI-Bilder (nur bei Higgsfield, helle Studio-Optik, nicht in der App)
+Hell, cremefarbener Hintergrund, weniger echt – eher für helle Werbemotive.
+| Higgsfield-Job | Inhalt |
+|---|---|
+| `e052302f-292d-4986-839f-4476da90608a` | „Emma“ mit Herzen |
+| `bea195f6-4c68-47c6-a107-38db47eb4af9` | „Lukas“ mit Sternen |
+| `964e5c2c-ec7c-4def-a66d-2323870d5cc0` | „Mia“ mit Glanzsternen |
+| `9aa0ab39-d262-4166-be54-5c81c4e53aaa` | „Leon“ mit Schneeflocken |
+| `876c3ce1-0a0c-48b1-95ac-c091873e8435` | „Bello“ mit Pfoten |
+| `516242b6-a8e1-46fe-ab59-fb135dd9cc3e` | 3 Kugeln Emma/Lukas/Mia, heller Hintergrund, rote Beeren |
+| `73bbcc6d-aecc-45fd-80e8-15f62600b827` | „Emma“ mit Herzen (GPT Image, erster Test) |
