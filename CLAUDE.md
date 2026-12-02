@@ -26,7 +26,7 @@ Das Repo enthält zwei Teile, die in **getrennten Claude-Code-Fenstern** bearbei
 - **Das Repo ist öffentlich:** keine Passwörter, kein Kassen-Code, keine Schlüssel außer dem öffentlichen Supabase-„publishable key“ (`js/config.js`). Backoffice-Passwort und Kassen-Code kennt nur Joel.
 - **Schrift der Kugeln: „Heartland Script“ (NREY, kommerziell, von Joel gekauft).** Im Repo liegt nur die Web-Teilmenge `fonts/kugelschrift.woff2`. Die Original-`.otf/.ttf` **niemals committen** (steht in `.gitignore`). Für den 3D-Generator lädt Joel die `.otf` lokal im Browser (bleibt auf seinem Mac).
 - Design: wie der Flyer (`docs/referenz/flyer.webp`): Creme `#fffbf3`, Oliv `#4c4e34`, Beige `#e7c3a4`, Überschriften *Italiana*, Untertitel *Josefin Sans*, Logo `img/mbg-logo.svg` (aus dem Flyer vektorisiert). Kundenseite immer hell, Backoffice hell/dunkel. Mobile-first, Tap-Flächen ≥ 44 px, keine Emojis als Icons (Linien-Icons in `js/icons.js`).
-- Bilder: nur echte Produktfotos (`docs/referenz/etsy-*.webp`) bzw. KI-Bilder **mit diesen Fotos als Referenz**. Higgsfield-Bilder: Produktfotos mit Nano Banana (bestes laut artificialanalysis.ai).
+- Bilder: Übersicht aller Referenzbilder mit Inhalt + Higgsfield-IDs in **`docs/REFERENZBILDER.md`**. Nur echte Produktfotos (`docs/referenz/etsy-*.webp`) bzw. KI-Bilder **mit diesen Fotos als Referenz**. Higgsfield-Bilder: Produktfotos mit Nano Banana (bestes laut artificialanalysis.ai).
 - Tests: Playwright (lokal mit gemockten RPCs, siehe Verlauf) und echter Durchlauf gegen die Live-Seite. Test-Sitzungen fürs Backoffice per SQL anlegen und danach löschen. Testdaten wieder aufräumen.
 
 ## Drucker & Zeiten
