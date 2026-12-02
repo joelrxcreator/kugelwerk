@@ -1,0 +1,34 @@
+# Markt-Material (einmalig für den Weihnachtsmarkt)
+
+## 1 · Leuchtschild mit QR-Code (`3d/`)
+Ca. 10 × 12,4 × 4 cm. Weiß (Filament 1) + Oliv (Filament 2), Bambu P1S mit AMS.
+
+- **`leuchtschild-komplett.3mf`** in Bambu Studio öffnen → alle 4 Teile auf einer Platte, Farben schon zugeordnet.
+  Falls die Farben fehlen: Teil „Front oliv“ und Gehäuse/Deckel = Oliv, Rest = Weiß.
+- Einstellungen: 0,2 mm Schicht, **keine Stützen**, Front **nicht** drehen (liegt flach, Schrift nach oben).
+- Die weiße Front ist nur 1,2 mm dick → Licht scheint durch. QR-Code und Schrift sind oliv und stehen 0,8 mm vor.
+
+**Zusammenbau**
+1. Front von oben in den vorderen Schlitz des Gehäuses schieben (QR nach vorn).
+2. Lichterkette locker zusammengeknüllt ins Gehäuse legen, Batteriebox hinten unten raus durch die Kabel-Öffnung der Rückwand (Box hinter dem Schild verstecken).
+3. Rückwand in den hinteren Schlitz schieben.
+4. Deckel oben aufstecken.
+
+Tipp: Warmweiße Lichterkette, ruhig 20–40 LEDs. Vorher im Dunkeln mit dem Handy testen.
+
+## 2 · Kassen-QR
+- `kasse-staender.stl` (Oliv) hält die Karte schräg.
+- Die **Karte selbst ist nicht im Repo**, weil sie den geheimen Kassen-Code enthält. Joel hat sie als Datei bekommen.
+- Wird im Backoffice ein **neuer Kassen-Code** erzeugt, muss die Karte neu gedruckt werden:
+  `python3 markt/werkzeuge/schild_3d.py <ordner-außerhalb-des-repos> <code>`
+
+## 3 · Bestellzettel (`bestellzettel.pdf`)
+Z1–Z200, je 2 Zettel (A5) pro A4-Blatt quer. Ausdrucken, in der Mitte schneiden, Abholschein an der gestrichelten Linie perforieren.
+
+**Ablauf am Stand**
+1. Kunde füllt den Zettel aus und zahlt an der Kasse.
+2. Abholschein abtrennen, Kunde behält ihn.
+3. Im Backoffice **„+ Bestellung“** → „Papier-Zettel“ → Nummer (z. B. 17) + Namen + Motiv → anlegen → „3D-Datei“.
+4. Abholung: Kunde zeigt den Abholschein **Z17**. Den QR-Code darauf kann er scannen, um den Status zu sehen.
+
+Neu erzeugen: `python3 markt/werkzeuge/bestellzettel.py 1 200`

@@ -10,6 +10,10 @@
   const eur = n => (+n || 0).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
   const hhmm = d => d ? new Date(d).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : '–';
   const nr = n => n ? '#' + String(n).padStart(2, '0') : '–';
+  const zno = z => 'Z' + z;
+  // Nummer einer Bestellung: App-Bestellung #08, Zettel-Bestellung Z17
+  const ono = o => o && o.slip ? zno(o.slip) : nr(o && o.number);
+  const PAID_BY = { backoffice: 'manuell', zettel: 'Zettel' };
   const mins = ms => Math.round(ms / 60000);
   const ago = d => { const m = mins(Date.now() - new Date(d)); return m < 1 ? 'gerade eben' : m < 60 ? `vor ${m} Min.` : `vor ${Math.floor(m / 60)} Std. ${m % 60} Min.`; };
   const MOTIF_ICON = { herzen: 'heart', sterne: 'star', glanzsterne: 'sparkles', schneeflocken: 'snowflake', pfoten: 'paw' };
@@ -51,6 +55,9 @@
     if (c === 'not_authorized') return 'Bitte neu anmelden.';
     if (c === 'too_short') return 'Mindestens 8 Zeichen.';
     if (c === 'no_items') return 'Diese Kugeln sind nicht mehr in der Warteschlange.';
+    if (c === 'slip_taken') return 'Diese Zettel-Nummer ist schon eingetragen.';
+    if (c === 'bad_slip') return 'Zettel-Nummer ungültig (1–9999).';
+    if (c.startsWith('bad_name')) return `Name ${c.split(':')[1] || ''} ist ungültig (nur Buchstaben, max. 16 Zeichen).`;
     return 'Fehler: ' + (e && e.message || 'unbekannt');
   }
 
@@ -195,6 +202,7 @@
       <div class="stat"><small>Neue Wartezeit</small><b>ca. ${d.wait_minutes} Min.</b></div>
       ${d.closing ? `<div class="stat"><small>Bestellschluss</small><b class="${new Date(Date.now() + d.wait_minutes * 60000) > new Date(d.closing) ? 'danger' : ''}">${new Date(Date.now() + d.wait_minutes * 60000) > new Date(d.closing) ? 'ausgebucht' : 'bis ' + hhmm(d.closing) + ' Uhr'}</b></div>` : ''}
       <div class="spacer"></div>
+      <button class="tbtn new-order" id="newBtn" title="Bestellung von Hand anlegen (z. B. vom Papier-Zettel)">${I('plus')} Bestellung</button>
       <div class="search"><span class="search-ico">${I('search')}</span><input id="search" type="search" placeholder="Nummer oder Name" autocomplete="off" value="${esc(S.q || '')}" aria-label="Bestellung suchen">${searchResults()}</div>
       <span class="live ${stale ? 'off' : ''}">${stale ? 'Keine Verbindung' : 'Live'}</span>
       <button class="tbtn ${st.accepting ? 'on' : 'off'}" id="accBtn" title="Neue Bestellungen annehmen">${st.accepting ? 'Offen' : 'Pausiert'}</button>
@@ -224,7 +232,7 @@
         <div class="col-head"><h2>Abholbereit</h2><span class="count ${ready.length ? 'pine' : 'muted'}">${ready.length}</span></div>
         ${ready.length ? ready.map(o => readyHtml(o)).join('') : `<div class="empty">Noch nichts fertig.</div>`}
         ${done.length ? `<button class="sub-head ${S.showDone ? 'open' : ''}" id="tglDone">${I('chevronRight')} Erledigt (${done.length})</button>
-          ${S.showDone ? done.map(o => `<div class="done-row"><span class="no">${nr(o.number)}</span><span class="nm">${esc((o.items || []).map(i => i.name).join(', '))}</span><span class="stchip st-${o.status}">${o.status === 'storniert' ? 'storniert' : 'abgeholt ' + hhmm(o.picked_at)}</span><button class="btn secondary small" data-open="${o.id}">Details</button></div>`).join('') : ''}` : ''}
+          ${S.showDone ? done.map(o => `<div class="done-row"><span class="no">${ono(o)}</span><span class="nm">${esc((o.items || []).map(i => i.name).join(', '))}</span><span class="stchip st-${o.status}">${o.status === 'storniert' ? 'storniert' : 'abgeholt ' + hhmm(o.picked_at)}</span><button class="btn secondary small" data-open="${o.id}">Details</button></div>`).join('') : ''}` : ''}
       </section>
     </main>`;
     window.scrollTo(0, scrollY);
@@ -235,8 +243,10 @@
   function searchResults() {
     const q = (S.q || '').trim().toLowerCase().replace(/^#/, '');
     if (!q) return '';
-    const hits = S.data.orders.filter(o => (o.number && String(o.number) === String(parseInt(q, 10))) || (o.items || []).some(i => i.name.toLowerCase().includes(q))).slice(0, 8);
-    return `<div class="search-pop">${hits.length ? hits.map(o => `<button class="hit" data-open="${o.id}"><span class="no">${nr(o.number)}</span><span class="nm">${esc((o.items || []).map(i => i.name).join(', '))}</span><span class="stchip st-${o.status}">${STATUS[o.status] || o.status}</span></button>`).join('') : '<div class="hit none">Nichts gefunden</div>'}</div>`;
+    const zq = q.match(/^z\s*-?\s*(\d+)$/);
+    const hits = S.data.orders.filter(o => zq ? o.slip === parseInt(zq[1], 10)
+      : (o.number && String(o.number) === String(parseInt(q, 10))) || (o.slip && String(o.slip) === String(parseInt(q, 10))) || (o.items || []).some(i => i.name.toLowerCase().includes(q))).slice(0, 8);
+    return `<div class="search-pop">${hits.length ? hits.map(o => `<button class="hit" data-open="${o.id}"><span class="no">${ono(o)}</span><span class="nm">${esc((o.items || []).map(i => i.name).join(', '))}</span><span class="stchip st-${o.status}">${STATUS[o.status] || o.status}</span></button>`).join('') : '<div class="hit none">Nichts gefunden</div>'}</div>`;
   }
 
   function tick() {
@@ -273,8 +283,8 @@
     const orders = S.data.orders.filter(o => o.status === 'bezahlt' && (o.items || []).some(i => i.status === 'wartet'));
     if (!orders.length) return `<div class="empty">Keine wartenden Kugeln. Neue Bestellungen erscheinen hier automatisch – mit Ton.</div>`;
     return orders.map(o => `<article class="ocard ${S.fresh.has(o.id) ? 'new' : ''}">
-      <div class="ohead"><span class="ono">${nr(o.number)}</span>
-        <div class="ometa"><b>bezahlt ${hhmm(o.paid_at)}</b> · ${o.item_count} ${o.item_count === 1 ? 'Kugel' : 'Kugeln'} · ${eur(o.total)}<br>Kunde sieht: fertig ca. ${hhmm(o.eta)}${o.paid_by === 'backoffice' ? ' · manuell bezahlt' : ''}</div>
+      <div class="ohead"><span class="ono">${ono(o)}</span>
+        <div class="ometa"><b>bezahlt ${hhmm(o.paid_at)}</b> · ${o.item_count} ${o.item_count === 1 ? 'Kugel' : 'Kugeln'} · ${eur(o.total)}<br>Kunde sieht: fertig ca. ${hhmm(o.eta)}${o.paid_by === 'backoffice' ? ' · manuell angelegt/bezahlt' : o.paid_by === 'zettel' ? ' · Papier-Zettel' : ''}</div>
         <button class="btn secondary small" data-open="${o.id}" title="Alle Möglichkeiten zu dieser Bestellung">Details</button>
       </div>
       <div class="items">${o.items.map(i => i.status === 'wartet' ? `
@@ -315,7 +325,7 @@
       <div class="ptop"><b>${label}</b><span class="ptag ${over ? 'over' : ''}">${over ? 'Zeit um – fertig?' : 'druckt'}</span>
         <span class="ptime num">${over ? `+${mins(-left)} Min.` : `noch ${Math.max(1, mins(left))} Min.`}</span></div>
       <div class="pbar"><i style="width:${pct.toFixed(1)}%"></i></div>
-      <div class="plist">${items.map(i => `<div><span class="no">${nr(i.order.number)}</span><span class="nm">${esc(i.name)}</span><span class="vchip">${esc(label2(i.variant))}</span><button class="mini-btn" data-copy="${esc(i.name)}" title="Name kopieren">${I('copy')}</button></div>`).join('')}</div>
+      <div class="plist">${items.map(i => `<div><span class="no">${ono(i.order)}</span><span class="nm">${esc(i.name)}</span><span class="vchip">${esc(label2(i.variant))}</span><button class="mini-btn" data-copy="${esc(i.name)}" title="Name kopieren">${I('copy')}</button></div>`).join('')}</div>
       <div class="pactions">
         <a class="btn secondary" href="${genLink(label, items)}" target="kugelwerk-generator" title="Fertige 3MF-Datei für Bambu Studio erzeugen">${I('download')} 3D-Datei</a>
         <button class="btn pine" data-finish="${pl.id}">${I('check')} Druck fertig</button>
@@ -327,14 +337,14 @@
 
   // Link zum 3D-Generator (generator/) mit den Kugeln dieser Platte
   function genLink(titel, items) {
-    const kugeln = items.map(i => ({ nr: nr(i.order.number), name: i.name, motiv: i.variant }));
+    const kugeln = items.map(i => ({ nr: ono(i.order), name: i.name, motiv: i.variant }));
     return `generator/?titel=${encodeURIComponent(titel)}&kugeln=${encodeURIComponent(JSON.stringify(kugeln))}`;
   }
 
   function readyHtml(o) {
     return `<article class="ocard"><div class="rcard">
-      <span class="ono">${nr(o.number)}</span>
-      <div class="names"><b>${esc((o.items || []).map(i => i.name).join(', '))}</b><small><span class="stchip st-fertig">abholbereit</span> seit ${hhmm(o.ready_at)} · ${eur(o.total)}</small></div>
+      <span class="ono">${ono(o)}</span>
+      <div class="names"><b>${esc((o.items || []).map(i => i.name).join(', '))}</b><small><span class="stchip st-fertig">abholbereit</span> seit ${hhmm(o.ready_at)} · ${eur(o.total)} · ${o.slip ? 'Abholschein ' + ono(o) + ' zeigen lassen' : 'Handy-Bestellseite zeigen lassen'}</small></div>
       <div class="ractions"><button class="btn secondary small" data-open="${o.id}">Details</button>
       <button class="btn pine small" data-pick="${o.id}">${I('check')} Als abgeholt markieren</button></div>
     </div></article>`;
@@ -361,6 +371,7 @@
     on('#exMinus', () => act('admin_update_settings', { p_patch: { extra_minutes: Math.max(-60, S.data.settings.extra_minutes - 5) } }));
     on('#sndBtn', () => { S.sound = !S.sound; store.set('kw.sound', S.sound); if (S.sound) chime(); render(); });
     on('#setBtn', openSettings);
+    on('#newBtn', () => openNewOrder());
     on('#tglDone', () => { S.showDone = !S.showDone; render(); });
     on('#tglUnpaid', () => { S.showUnpaid = !S.showUnpaid; render(); });
     on('[data-sel]', el => {
@@ -437,12 +448,12 @@
     if (o.status === 'storniert') A.push(['Wiederherstellen', 'zurueck', 'pine']);
     if (['unbezahlt', 'verfallen', 'bezahlt', 'fertig'].includes(o.status)) A.push(['Bestellung stornieren', 'storniert', 'danger-btn', 'Die Bestellung verschwindet aus den Listen. Unter „Erledigt“ kannst du sie wiederherstellen.']);
     dr.innerHTML = `
-      <div class="drawer-head"><h2>${o.number ? 'Bestellung ' + nr(o.number) : 'Bestellung (noch ohne Nummer)'}</h2><button class="tbtn icon" data-x>${I('x')}</button></div>
+      <div class="drawer-head"><h2>${o.number || o.slip ? 'Bestellung ' + ono(o) : 'Bestellung (noch ohne Nummer)'}</h2><button class="tbtn icon" data-x>${I('x')}</button></div>
       <div class="drawer-body">
         <div class="od-status"><span class="stchip big st-${o.status}">${STATUS[o.status] || o.status}</span><b class="num">${eur(o.total)}</b></div>
         <div class="od-times">
           <div><small>Vorgemerkt</small><b>${hhmm(o.created_at)}</b></div>
-          <div><small>Bezahlt</small><b>${o.paid_at ? hhmm(o.paid_at) + (o.paid_by === 'backoffice' ? ' (manuell)' : '') : '–'}</b></div>
+          <div><small>Bezahlt</small><b>${o.paid_at ? hhmm(o.paid_at) + (PAID_BY[o.paid_by] ? ` (${PAID_BY[o.paid_by]})` : '') : '–'}</b></div>
           <div><small>${o.status === 'fertig' || o.status === 'abgeholt' ? 'Fertig' : 'Kunde sieht'}</small><b>${o.ready_at ? hhmm(o.ready_at) : o.eta ? 'ca. ' + hhmm(o.eta) : '–'}</b></div>
           <div><small>Abgeholt</small><b>${o.picked_at ? hhmm(o.picked_at) : '–'}</b></div>
         </div>
@@ -450,6 +461,7 @@
         <div class="group">${(o.items || []).map(i => `<div class="row">${motifIco(i.variant)}<div class="lbl"><b class="od-name">${esc(i.name)}</b><small>${esc(label(i.variant))} · ${ist(i)}</small></div>
           <button class="mini-btn" data-copy="${esc(i.name)}" title="Name kopieren">${I('copy')}</button>
           <button class="mini-btn" data-edit="${i.id}" title="Name oder Motiv ändern">${I('pencil')}</button></div>`).join('')}</div>
+        ${o.status === 'bezahlt' ? `<a class="btn secondary od-3d" href="${genLink(ono(o), (o.items || []).map(i => ({ ...i, order: o })))}" target="kugelwerk-generator">${I('download')} 3D-Datei für diese Bestellung</a>` : ''}
         <div class="group-title">Möglichkeiten</div>
         <div class="od-actions">${A.length ? A.map(([t, a, k, q], n) => `<button class="btn ${k}" data-act="${n}">${esc(t)}</button>`).join('') : '<p class="od-none">Keine weiteren Aktionen.</p>'}</div>
       </div>`;
@@ -467,7 +479,7 @@
       const prev = o.status;
       if (await act('admin_set_order_status', { p_order: o.id, p_status: a })) {
         const undoable = { abgeholt: 'zurueck', storniert: 'zurueck', fertig: 'nachdrucken' }[a];
-        toast(`${nr(o.number)}: ${t}`, false, undoable && prev !== 'unbezahlt' && prev !== 'verfallen' ? () => act('admin_set_order_status', { p_order: o.id, p_status: undoable }, 'Rückgängig gemacht') : null);
+        toast(`${ono(o)}: ${t}`, false, undoable && prev !== 'unbezahlt' && prev !== 'verfallen' ? () => act('admin_set_order_status', { p_order: o.id, p_status: undoable }, 'Rückgängig gemacht') : null);
       }
     });
   }
@@ -477,6 +489,111 @@
     if (!item) return;
     const v = await dialog({ title: 'Name korrigieren', text: 'Genau so, wie er gedruckt werden soll.', input: { value: item.name }, ok: 'Speichern' });
     if (v != null && v.trim() && v.trim() !== item.name) act('admin_update_item', { p_item: item.id, p_name: v.trim(), p_variant: item.variant }, 'Name geändert');
+  }
+
+  // ---------- Neue Bestellung (von Hand, z. B. vom Papier-Zettel) ----------
+  const NAME_RE = /^[A-Za-zÀ-ÖØ-öø-ÿĀ-žẞ' .&-]+$/;
+  function openNewOrder() {
+    const st = S.data.settings;
+    const vars = (st.variants || []).filter(v => v.active);
+    const lastSlip = Math.max(0, ...S.data.orders.map(o => o.slip || 0), (S.data.next_slip || 1) - 1);
+    const F = { paper: store.get('kw.newPaper', true), rows: [{ name: '', variant: vars[0] ? vars[0].key : 'herzen' }] };
+    const scrim = document.createElement('div'); scrim.className = 'modal-scrim';
+    const dr = document.createElement('aside'); dr.className = 'drawer'; dr.setAttribute('role', 'dialog');
+    document.body.append(scrim, dr);
+    const price = n => n * (n >= st.bulk_from ? +st.price_bulk : +st.price_single);
+    const rowHtml = (r, k) => `<div class="no-row" data-row="${k}">
+        <div class="no-top"><span class="no-k">${k + 1}</span>
+          <input class="input no-name" data-name="${k}" type="text" maxlength="16" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Name wie auf der Kugel" value="${esc(r.name)}">
+          ${F.rows.length > 1 ? `<button class="mini-btn" data-del="${k}" title="Kugel entfernen">${I('x')}</button>` : ''}</div>
+        <div class="no-mot" role="radiogroup" aria-label="Motiv für Kugel ${k + 1}">${vars.map(v => `<button role="radio" aria-checked="${r.variant === v.key}" data-mot="${k}" data-key="${v.key}">${I(MOTIF_ICON[v.key] || 'star')}<span>${esc(v.label)}</span></button>`).join('')}</div>
+      </div>`;
+    const draw = (focusIdx = null) => {
+      const n = F.rows.length;
+      dr.innerHTML = `
+        <div class="drawer-head"><h2>Neue Bestellung</h2><button class="tbtn icon" data-x>${I('x')}</button></div>
+        <div class="drawer-body">
+          <div class="group-title">Woher?</div>
+          <div class="group"><div class="row"><div class="seg" role="radiogroup" aria-label="Art der Bestellung" style="flex:1">
+              <button role="radio" aria-checked="${F.paper}" data-paper="1">Papier-Zettel</button>
+              <button role="radio" aria-checked="${!F.paper}" data-paper="0">Ohne Zettel</button></div></div>
+            ${F.paper ? `<div class="row"><div class="lbl"><b>Zettel-Nummer</b><small>steht oben rechts auf dem Zettel${lastSlip ? ` · zuletzt eingetragen: ${zno(lastSlip)}` : ''}</small></div>
+              <span class="z-pre">Z</span><input type="number" id="noSlip" min="1" max="9999" inputmode="numeric" placeholder="17" value="${esc(F.slip || '')}"></div>`
+            : `<div class="row"><div class="lbl"><small>Die Bestellung bekommt automatisch die nächste #-Nummer – wie bei einer App-Bestellung.</small></div></div>`}
+          </div>
+          <div class="group-title">Kugeln</div>
+          <div class="group no-rows">${F.rows.map(rowHtml).join('')}
+            <div class="row"><button class="btn secondary small" id="noAdd" ${n >= 40 ? 'disabled' : ''}>${I('plus')} Weitere Kugel</button></div></div>
+          <div class="no-sum"><span>${n} ${n === 1 ? 'Kugel' : 'Kugeln'}${n >= st.bulk_from ? ' · Mengenpreis' : ''}</span><b class="num">${eur(price(n))}</b></div>
+          <p class="no-hint">Wird als <b>bezahlt</b> angelegt und kommt sofort in die Warteschlange. Namen genau so schreiben, wie sie gedruckt werden sollen (Groß-/Kleinschreibung).</p>
+          <div class="err-line" id="noErr"></div>
+          <button class="btn pine block" id="noSave">${I('check')} Bestellung anlegen</button>
+        </div>`;
+      bindForm();
+      const fi = focusIdx != null ? $(`[data-name="${focusIdx}"]`, dr) : null;
+      if (fi) { fi.focus(); fi.setSelectionRange(fi.value.length, fi.value.length); }
+    };
+    const close = () => { scrim.classList.remove('show'); dr.classList.remove('show'); setTimeout(() => { scrim.remove(); dr.remove(); }, 350); };
+    const addRow = () => { if (F.rows.length >= 40) return; F.rows.push({ name: '', variant: F.rows.at(-1).variant }); draw(F.rows.length - 1); };
+    function bindForm() {
+      scrim.onclick = close; $('[data-x]', dr).onclick = close;
+      dr.onkeydown = e => { if (e.key === 'Escape') close(); };
+      dr.querySelectorAll('[data-paper]').forEach(b => b.onclick = () => { F.paper = b.dataset.paper === '1'; store.set('kw.newPaper', F.paper); draw(); if (F.paper) $('#noSlip', dr).focus(); });
+      const sl = $('#noSlip', dr); if (sl) sl.oninput = () => { F.slip = sl.value; };
+      dr.querySelectorAll('[data-name]').forEach(inp => {
+        inp.oninput = () => { F.rows[+inp.dataset.name].name = inp.value; inp.classList.remove('invalid'); };
+        inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); const k = +inp.dataset.name; if (k === F.rows.length - 1) addRow(); else $(`[data-name="${k + 1}"]`, dr).focus(); } };
+      });
+      dr.querySelectorAll('[data-mot]').forEach(b => b.onclick = () => {
+        F.rows[+b.dataset.mot].variant = b.dataset.key;
+        b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-checked', x === b));
+      });
+      dr.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { F.rows.splice(+b.dataset.del, 1); draw(); });
+      $('#noAdd', dr).onclick = addRow;
+      $('#noSave', dr).onclick = save;
+    }
+    async function save() {
+      const err = $('#noErr', dr);
+      const rows = F.rows.map(r => ({ name: r.name.trim().replace(/\s+/g, ' '), variant: r.variant }));
+      const bad = rows.findIndex(r => !r.name || r.name.length > 16 || !NAME_RE.test(r.name) || !/[A-Za-zÀ-ÿĀ-ž]/.test(r.name));
+      if (bad >= 0) { err.textContent = `Bitte den Namen bei Kugel ${bad + 1} prüfen (nur Buchstaben, max. 16 Zeichen).`; const i = $(`[data-name="${bad}"]`, dr); i.classList.add('invalid'); i.focus(); return; }
+      let slip = null;
+      if (F.paper) {
+        slip = parseInt(F.slip, 10);
+        if (!(slip >= 1 && slip <= 9999)) { err.textContent = 'Bitte die Zettel-Nummer eintragen (oben rechts auf dem Zettel).'; $('#noSlip', dr).focus(); return; }
+        if (S.data.orders.some(o => o.slip === slip && o.status !== 'storniert')) { err.textContent = `${zno(slip)} ist schon eingetragen.`; $('#noSlip', dr).focus(); return; }
+      }
+      const b = $('#noSave', dr); b.disabled = true; b.innerHTML = '<span class="spin"></span>';
+      try {
+        const r = await rpc('admin_create_order', { p_session: S.session, p_items: rows, p_slip: slip });
+        close();
+        await load();
+        const o = S.data.orders.find(x => x.id === r.id) || { slip: r.slip, number: r.number };
+        const label = ono(o);
+        const link = genLink(label, rows.map(x => ({ ...x, order: o })));
+        afterCreate(label, rows.length, link);
+      } catch (e) {
+        if (e.code === 'not_authorized') { close(); return logout(true); }
+        err.textContent = errMsg(e); b.disabled = false; b.innerHTML = `${I('check')} Bestellung anlegen`;
+      }
+    }
+    draw(0);
+    requestAnimationFrame(() => { scrim.classList.add('show'); dr.classList.add('show'); });
+  }
+  function afterCreate(label, n, link) {
+    const scrim = document.createElement('div'); scrim.className = 'modal-scrim dlg-scrim';
+    const d = document.createElement('div'); d.className = 'dlg'; d.setAttribute('role', 'dialog');
+    d.innerHTML = `<h3>${esc(label)} angelegt</h3><p>${n} ${n === 1 ? 'Kugel ist' : 'Kugeln sind'} jetzt in der Warteschlange.</p>
+      <div class="acts"><button class="btn secondary" data-a="new">Noch eine</button><a class="btn secondary" data-a="3d" href="${link}" target="kugelwerk-generator">${I('download')} 3D-Datei</a><button class="btn pine" data-a="ok">Fertig</button></div>`;
+    document.body.append(scrim, d);
+    requestAnimationFrame(() => { scrim.classList.add('show'); d.classList.add('show'); });
+    const done = () => { scrim.remove(); d.remove(); };
+    scrim.onclick = done;
+    d.querySelector('[data-a="ok"]').onclick = done;
+    d.querySelector('[data-a="3d"]').addEventListener('click', () => setTimeout(done, 50));
+    d.querySelector('[data-a="new"]').onclick = () => { done(); openNewOrder(); };
+    d.onkeydown = e => { if (e.key === 'Escape' || e.key === 'Enter') done(); };
+    setTimeout(() => d.querySelector('[data-a="ok"]').focus(), 50);
   }
 
   // ---------- Einstellungen ----------

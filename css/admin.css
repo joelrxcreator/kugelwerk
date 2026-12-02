@@ -350,3 +350,23 @@ body { background: var(--bg); min-height: 100vh; }
 .rcard .names { flex: 1 1 0; min-width: 0; }
 .ractions { display: flex; gap: 8px; justify-content: flex-end; width: 100%; }
 .ractions .btn.small { min-height: 40px; }
+
+/* ---------- Neue Bestellung (von Hand / Papier-Zettel) ---------- */
+.tbtn.new-order { background: var(--accent); color: var(--bg); box-shadow: none; }
+.tbtn.new-order:hover { background: var(--accent-press); }
+.tbtn.new-order svg { width: 17px; height: 17px; }
+.z-pre { font-family: var(--sub); font-weight: 700; font-size: 20px; color: var(--accent); }
+.no-row { padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.no-top { display: flex; align-items: center; gap: 10px; }
+.no-k { width: 26px; height: 26px; border-radius: 50%; background: var(--accent-tint); color: var(--accent); font-weight: 800; font-size: 13px; display: grid; place-items: center; flex: none; }
+.no-name { flex: 1; min-width: 0; height: 46px; font-size: 18px; }
+.no-mot { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0 36px; }
+.no-mot button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1.5px solid var(--line-2); background: var(--surface-2); color: var(--ink-2); font: inherit; font-size: 14px; font-weight: 650; cursor: pointer; }
+.no-mot button svg { width: 17px; height: 17px; }
+.no-mot button[aria-checked="true"] { border-color: var(--accent); background: var(--accent); color: var(--bg); }
+.no-sum { display: flex; justify-content: space-between; align-items: baseline; margin: 18px 6px 4px; font-weight: 650; color: var(--ink-2); }
+.no-sum b { font-size: 24px; color: var(--ink); }
+.no-hint { color: var(--ink-3); font-size: 13px; margin: 6px 6px 4px; }
+.od-3d { width: 100%; margin-top: 16px; }
+.dlg .acts a.btn { text-decoration: none; }
+@media (max-width: 520px) { .no-mot { margin-left: 0; } .no-mot button span { display: none; } }

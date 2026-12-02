@@ -20,7 +20,7 @@ oder die IDs unten direkt als `medias[].value` verwenden. Higgsfield-Job-IDs dü
 | Datei | Inhalt |
 |---|---|
 | `hero.jpg` | KI (Nano Banana, echte Fotos als Referenz): 3 Kugeln „Emma“ (Herzen), „Lukas“ (Sterne), „Mia“ (Glanzsterne) am verschneiten Baum, echter Foto-Look · Job `62018af1-de58-40fe-906e-356e0be11169` |
-| `v-herzen.jpg` | KI (echter Foto-Look): „Emma“ mit Herz-Paaren · Job `1bb8f367-1f7d-4084-bfd9-3b2e5f6424aa` |
+| `v-herzen.jpg` | KI (Nano Banana 2.1, echtes Foto „Mileen“ als Referenz): „Mileen“ mit Herz-Paaren am verschneiten Baum · Job `59adb423-e8e4-4361-9c64-ec9d1b08e068` (`-s` = klein, `-m` = Ausschnitt Herzpaar). Vorher „Emma“ (Job `1bb8f367-…`), von Joel verworfen. |
 | `v-sterne.jpg`, `v-glanzsterne.jpg`, `v-schneeflocken.jpg`, `v-pfoten.jpg` | Ausschnitte der echten Fotos (Jimmy, Joel, Paul, Leni) |
 | `v-*-s.jpg` / `v-*-m.jpg` | kleine Vorschaubilder / nur das Motiv als Ausschnitt |
 | `mbg-logo.svg` | Logo MBG Lohmar (aus dem Flyer vektorisiert) |

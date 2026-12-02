@@ -29,5 +29,9 @@ Das Repo enthält zwei Teile, die in **getrennten Claude-Code-Fenstern** bearbei
 - Bilder: Übersicht aller Referenzbilder mit Inhalt + Higgsfield-IDs in **`docs/REFERENZBILDER.md`**. Nur echte Produktfotos (`docs/referenz/etsy-*.webp`) bzw. KI-Bilder **mit diesen Fotos als Referenz**. Higgsfield-Bilder: Produktfotos mit Nano Banana (bestes laut artificialanalysis.ai).
 - Tests: Playwright (lokal mit gemockten RPCs, siehe Verlauf) und echter Durchlauf gegen die Live-Seite. Test-Sitzungen fürs Backoffice per SQL anlegen und danach löschen. Testdaten wieder aufräumen.
 
+## Papier-Zettel & Markt-Material
+- Papier-Bestellungen haben **Z-Nummern** (`orders.slip`, z. B. Z17) statt #-Nummer. Backoffice: „+ Bestellung“ (`admin_create_order`). Kundenseite „Status nachschauen“ nutzt `lookup_order` (nur Info, keine Namen; `?z=17` öffnet direkt).
+- `markt/`: Leuchtschild + Kassen-Ständer (3D), Bestellzettel-PDF, Werkzeuge. Anleitung: `markt/README.md`. Kassen-Karte mit Code **nie** ins Repo.
+
 ## Drucker & Zeiten
 Bambu Lab **P1S**. Druckzeit pro Platte: 1 Kugel 19 Min., 4 Kugeln 57 Min. (dazwischen interpoliert, in den Einstellungen änderbar). Kapazität mit 1 Drucker ≈ 4 Kugeln/Stunde – evtl. leihen Freunde weitere Drucker.

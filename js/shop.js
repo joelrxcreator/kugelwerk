@@ -28,8 +28,8 @@
   ];
   const MOTIF_ICON = { herzen: 'heart', sterne: 'star', glanzsterne: 'sparkles', schneeflocken: 'snowflake', pfoten: 'paw' };
   const SOFT = { glanzsterne: 'Glanz&shy;sterne', schneeflocken: 'Schnee&shy;flocken' };
-  const img = key => `img/v-${key}.jpg`;
-  const thumb = key => `img/v-${key}-s.jpg`;
+  const img = key => `img/v-${key}.jpg?v=2`;
+  const thumb = key => `img/v-${key}-s.jpg?v=2`;
   const motif = key => `<span class="motif">${I(MOTIF_ICON[key] || 'star')}</span>`;
 
   // ---------- Zustand ----------
@@ -162,11 +162,11 @@
 
       <footer class="foot">
         <div class="times"><div>Sa. 05.12. 15:30–21:00 Uhr<br>So. 06.12. 12:00–18:00 Uhr</div><span class="bar"></span><div>Kirchstraße<br>53797 Lohmar</div></div>
-        <div class="links"><button id="lookupBtn">Bestellnummer nachschauen</button><button id="privacyBtn">Datenschutz</button></div>
+        <div class="links"><button id="lookupBtn">Status nachschauen</button><button id="privacyBtn">Datenschutz</button></div>
         <img class="mbg" src="img/mbg-logo.svg" alt="MBG Lohmar">
       </footer>`;
     $('#addBtn').onclick = addItem;
-    $('#lookupBtn').onclick = openLookup;
+    $('#lookupBtn').onclick = () => openLookup();
     $('#privacyBtn').onclick = openPrivacy;
     renderCards();
     updateDock();
@@ -378,26 +378,30 @@
       <button class="btn secondary block" style="margin-top:20px" data-close>Verstanden</button>`);
   }
 
-  function openLookup() {
-    const sh = sheet(`<h3>Bestellnummer nachschauen</h3>
-      <p class="sub">Gib deine Abholnummer ein, z. B. 12.</p>
-      <div style="display:flex;gap:10px;margin-top:16px"><input id="lkIn" class="input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="Nummer" style="flex:1"><button class="btn" id="lkGo" style="flex:none">Prüfen</button></div>
+  // Status per Nummer: App-Nummer (12) oder Zettel-Nummer (Z017). Zeigt nur den Status –
+  // abgeholt wird nur mit der eigenen Bestellseite (App) bzw. dem Abholschein (Papier).
+  function openLookup(pre = '') {
+    const sh = sheet(`<h3>Status nachschauen</h3>
+      <p class="sub">Gib deine Abholnummer ein – z. B. <b>12</b> oder vom Papier-Abholschein <b>Z17</b>.</p>
+      <div style="display:flex;gap:10px;margin-top:16px"><input id="lkIn" class="input" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="6" placeholder="Nummer" value="${esc(pre)}" style="flex:1"><button class="btn" id="lkGo" style="flex:none">Prüfen</button></div>
       <div id="lkOut" style="margin-top:16px"></div>
+      <div class="hint-box" style="margin-top:14px">${I('info')}<span>Nur zur Info. Zum Abholen zeigst du am Stand deine Bestellseite auf dem Handy bzw. deinen Papier-Abholschein.</span></div>
       <button class="btn ghost block" data-close>Schließen</button>`);
     const run = async () => {
-      const v = parseInt($('#lkIn', sh.el).value, 10), out = $('#lkOut', sh.el);
-      if (!v) return;
+      const raw = $('#lkIn', sh.el).value.trim().toUpperCase().replace(/[\s#-]/g, ''), out = $('#lkOut', sh.el);
+      if (!/^Z?\d{1,4}$/.test(raw)) { out.innerHTML = '<p class="sub">Bitte eine Nummer eingeben, z. B. 12 oder Z17.</p>'; return; }
       out.innerHTML = '<p class="sub">Suche …</p>';
       try {
-        const r = await rpc('lookup_number', { p_number: v });
-        if (!r) { out.innerHTML = '<p class="sub">Unter dieser Nummer gibt es keine Bestellung.</p>'; return; }
-        const map = { bezahlt: r.eta ? `In Arbeit – fertig ca. ${hhmm(r.eta)} Uhr` : 'In Arbeit', fertig: 'Abholbereit! Komm gern vorbei.', abgeholt: 'Schon abgeholt.', storniert: 'Storniert.' };
-        out.innerHTML = `<div class="tile"><small>Bestellung ${nr(r.number)}</small><b class="sm">${esc(map[r.status] || r.status)}</b></div>`;
+        const r = await rpc('lookup_order', { p_code: raw });
+        if (!r) { out.innerHTML = '<p class="sub">Unter dieser Nummer gibt es (noch) keine bezahlte Bestellung.</p>'; return; }
+        const label = r.slip ? 'Z' + r.slip : nr(r.number);
+        const map = { bezahlt: r.eta ? `In Arbeit – fertig ca. ${hhmm(r.eta)} Uhr` : 'In Arbeit', fertig: 'Abholbereit! Komm gern vorbei.', abgeholt: 'Schon abgeholt.' };
+        out.innerHTML = `<div class="tile"><small>Bestellung ${esc(label)} · ${r.item_count} ${r.item_count === 1 ? 'Kugel' : 'Kugeln'}</small><b class="sm">${esc(map[r.status] || r.status)}</b></div>`;
       } catch (e) { out.innerHTML = `<p class="sub">${esc(errText(e))}</p>`; }
     };
     $('#lkGo', sh.el).onclick = run;
     $('#lkIn', sh.el).onkeydown = e => { if (e.key === 'Enter') run(); };
-    setTimeout(() => $('#lkIn', sh.el).focus(), 350);
+    if (pre) run(); else setTimeout(() => $('#lkIn', sh.el).focus(), 350);
   }
 
   // ================= BESTELLUNGEN =================
@@ -481,7 +485,7 @@
   function statusView(o, ph) {
     const steps = [['Bezahlt', 1], ['Warte­schlange', 2], ['Im Druck', 3], ['Abholbereit', 4]];
     const cur = { queue: 2, print: 3, ready: 4, done: 5 }[ph];
-    const lead = { queue: 'Nenn diese Nummer bei der Abholung.', print: 'Nenn diese Nummer bei der Abholung.', ready: 'Komm vorbei und nenn diese Nummer.', done: 'Danke & frohe Weihnachten!' }[ph];
+    const lead = { queue: 'Zeig diese Seite bei der Abholung.', print: 'Zeig diese Seite bei der Abholung.', ready: 'Komm vorbei und zeig diese Seite am Stand.', done: 'Danke & frohe Weihnachten!' }[ph];
     return `<div class="ticket">
         <div class="ticket-top">
           <div class="eyebrow">Deine Abholnummer</div>
@@ -745,8 +749,12 @@
   }
 
   async function boot() {
-    const code = new URLSearchParams(location.search).get('k');
-    if (code) history.replaceState({ view: 'shop' }, '', location.pathname);
+    const qs = new URLSearchParams(location.search);
+    const code = qs.get('k');
+    // Papier-Abholschein: QR-Code führt auf ?z=17 -> Status direkt anzeigen
+    const z = (qs.get('z') || '').replace(/\D/g, '');
+    if (code || z) history.replaceState({ view: 'shop' }, '', location.pathname);
+    if (z) { render(); loadInfo(); refreshOrders(); openLookup('Z' + parseInt(z, 10)); return startPolling(); }
     render();
     await Promise.all([loadInfo(), refreshOrders()]);
     if (code) {

@@ -1,0 +1,370 @@
+#!/usr/bin/env python3
+"""Einmalig: 3D-Druckdateien für den Stand (Bambu Lab P1S + AMS, Weiß + Oliv).
+
+1) Leuchtschild „Deine Namenskugel“ (ca. 10 x 12,7 x 4 cm):
+   - Front (Weiß + Oliv): weiße Fläche lässt das Licht durch, QR-Code/Text/Rand in Oliv gehen ganz durch
+     (blockieren das Licht) und stehen 0,8 mm vor.
+   - Gehäuse (Oliv), Deckel (Oliv), Rückwand (Weiß, reflektiert das Licht nach vorne).
+   Alles ohne Stützmaterial druckbar. Front + Rückwand werden von oben eingeschoben, Deckel steckt oben drauf.
+2) Kassen-Karte (Weiß + Oliv) mit dem Kassen-QR – nur wenn der Code übergeben wird (NIE ins Repo!).
+3) Ständer für die Kassen-Karte (Oliv).
+
+Aufruf:  python3 markt/werkzeuge/schild_3d.py [ausgabe-ordner] [kassen-code]
+Braucht: pip install manifold3d shapely fonttools brotli qrcode numpy
+"""
+import math, os, sys, zipfile
+
+import numpy as np
+import qrcode
+from fontTools.pens.basePen import BasePen
+from fontTools.ttLib import TTFont
+from manifold3d import CrossSection, Manifold
+from shapely import affinity
+from shapely.geometry import MultiPolygon, Polygon, box
+from shapely.geometry.polygon import orient
+from shapely.ops import unary_union
+
+REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+SHOP = 'https://joelrxcreator.github.io/kugelwerk/'
+
+# ------------------------------------------------------------------ Maße Leuchtschild (mm)
+W, D, H = 100.0, 40.0, 124.0       # Gehäuse außen (Breite, Tiefe, Höhe ohne Deckel)
+WAND = 2.4                         # Wandstärke
+R_AUSSEN = 6.0                     # Eckenradius außen
+RAHMEN = 6.0                       # Rahmenbreite vorne (Fenster = W - 2*RAHMEN)
+SCHLITZ = 2.5                      # Schlitzbreite für Front/Rückwand
+RIPPE = 2.0                        # Halterippen hinter dem Schlitz
+SPIEL = 0.3                        # Spiel pro Seite
+WEISS_DICKE = 1.2                  # weiße Fläche (lässt Licht durch)
+OLIV_DICKE = 2.0                   # Oliv geht ganz durch + 0,8 mm erhaben
+DECKEL = 3.0
+STECK = 6.0                        # Steck-Tiefe Deckel / Höhe Blende
+
+# ------------------------------------------------------------------ Schrift -> Flächen
+class _Pen(BasePen):
+    def __init__(self, gs, schritte=10):
+        super().__init__(gs); self.k = []; self.akt = None; self.n = schritte
+    def _moveTo(self, p): self.akt = [p]; self.k.append(self.akt)
+    def _lineTo(self, p): self.akt.append(p)
+    def _curveToOne(self, a, b, c):
+        p0 = self.akt[-1]
+        for i in range(1, self.n + 1):
+            t = i / self.n; u = 1 - t
+            self.akt.append((u**3*p0[0]+3*u*u*t*a[0]+3*u*t*t*b[0]+t**3*c[0], u**3*p0[1]+3*u*u*t*a[1]+3*u*t*t*b[1]+t**3*c[1]))
+    def _qCurveToOne(self, a, b):
+        p0 = self.akt[-1]
+        for i in range(1, self.n + 1):
+            t = i / self.n; u = 1 - t
+            self.akt.append((u*u*p0[0]+2*u*t*a[0]+t*t*b[0], u*u*p0[1]+2*u*t*a[1]+t*t*b[1]))
+    def _closePath(self): pass
+    _endPath = _closePath
+
+
+class Schrift:
+    def __init__(self, woff2):
+        self.f = TTFont(woff2); self.f.flavor = None
+        self.gs = self.f.getGlyphSet(); self.cmap = self.f.getBestCmap()
+        self.upm = self.f['head'].unitsPerEm
+        self.cap = getattr(self.f['OS/2'], 'sCapHeight', 0) or 0.7 * self.upm
+        self.hmtx = self.f['hmtx']
+
+    def glyph(self, name):
+        pen = _Pen(self.gs); self.gs[name].draw(pen)
+        aussen, loecher = [], []
+        for k in pen.k:
+            if len(k) < 3: continue
+            p = Polygon(k).buffer(0)
+            if p.is_empty: continue
+            a = sum(k[i][0]*k[(i+1) % len(k)][1] - k[(i+1) % len(k)][0]*k[i][1] for i in range(len(k)))
+            (aussen if a < 0 else loecher).append(p)   # TrueType: außen im Uhrzeigersinn
+        if not aussen:  # falls umgekehrt orientiert (CFF)
+            aussen, loecher = loecher, aussen
+        return unary_union(aussen).difference(unary_union(loecher)) if loecher else unary_union(aussen)
+
+    def text(self, s, kappe_mm, sperren_mm=0.0):
+        """Text als Fläche, Grundlinie y=0, links x=0, Höhe der Großbuchstaben = kappe_mm."""
+        sk = kappe_mm / self.cap
+        x, teile = 0.0, []
+        for ch in s:
+            g = self.cmap.get(ord(ch))
+            if g is None: continue
+            if ch != ' ':
+                f = self.glyph(g)
+                if not f.is_empty:
+                    teile.append(affinity.translate(affinity.scale(f, sk, sk, origin=(0, 0)), x, 0))
+            x += self.hmtx[g][0] * sk + sperren_mm
+        return unary_union(teile), x - sperren_mm
+
+
+def zentriert(form, breite, cx, grundlinie):
+    return affinity.translate(form, cx - breite / 2, grundlinie)
+
+
+# ------------------------------------------------------------------ Geometrie-Helfer
+def rund_rechteck(x0, y0, x1, y1, r):
+    return box(x0 + r, y0 + r, x1 - r, y1 - r).buffer(r, quad_segs=12) if r > 0 else box(x0, y0, x1, y1)
+
+
+def zu_cs(form):
+    if form.is_empty: return CrossSection()
+    polys = list(form.geoms) if isinstance(form, MultiPolygon) else [form]
+    ringe = []
+    for p in polys:
+        p = orient(p, 1.0)
+        ringe.append(list(p.exterior.coords)[:-1])
+        for i in p.interiors: ringe.append(list(i.coords)[:-1])
+    return CrossSection(ringe, fillrule=__import__('manifold3d').FillRule.EvenOdd)
+
+
+def hoch(form, z0, z1):
+    return Manifold.extrude(zu_cs(form), z1 - z0).translate((0, 0, z0))
+
+
+def qr_form(text, modul, x0, y0, ecc=qrcode.constants.ERROR_CORRECT_M):
+    q = qrcode.QRCode(error_correction=ecc, border=0); q.add_data(text); q.make(fit=True)
+    m = q.get_matrix(); n = len(m)
+    rechtecke = []
+    for r in range(n):                      # Zeilen zu Streifen zusammenfassen
+        k = 0
+        while k < n:
+            if m[r][k]:
+                s = k
+                while k < n and m[r][k]: k += 1
+                rechtecke.append(box(x0 + s * modul, y0 + (n - 1 - r) * modul, x0 + k * modul, y0 + (n - r) * modul))
+            else:
+                k += 1
+    return unary_union(rechtecke).buffer(0.001, join_style=2).buffer(-0.001, join_style=2), n
+
+
+# ------------------------------------------------------------------ 3MF schreiben
+def netz(man):
+    m = man.to_mesh()
+    return np.asarray(m.vert_properties)[:, :3], np.asarray(m.tri_verts)
+
+
+def schreibe_3mf(pfad, objekte):
+    """objekte: [(name, [(teilname, manifold, filament 1|2), ...], (x, y))] – jedes Objekt = 1 Teil auf der Platte."""
+    res, build, cfg = [], [], []
+    oid = 1
+    for name, teile, (px, py) in objekte:
+        comp_ids = []
+        for tname, man, fil in teile:
+            v, t = netz(man)
+            vs = ''.join(f'<vertex x="{a:.4f}" y="{b:.4f}" z="{c:.4f}"/>' for a, b, c in v)
+            ts = ''.join(f'<triangle v1="{a}" v2="{b}" v3="{c}"/>' for a, b, c in t)
+            res.append(f'<object id="{oid}" name="{tname}" type="model"><mesh><vertices>{vs}</vertices><triangles>{ts}</triangles></mesh></object>')
+            comp_ids.append((oid, tname, fil)); oid += 1
+        comps = ''.join(f'<component objectid="{i}"/>' for i, _, _ in comp_ids)
+        res.append(f'<object id="{oid}" name="{name}" type="model"><components>{comps}</components></object>')
+        build.append(f'<item objectid="{oid}" transform="1 0 0 0 1 0 0 0 1 {px:.3f} {py:.3f} 0" printable="1"/>')
+        parts = ''.join(f'<part id="{i}" subtype="normal_part"><metadata key="name" value="{n}"/><metadata key="extruder" value="{f}"/></part>' for i, n, f in comp_ids)
+        cfg.append(f'<object id="{oid}"><metadata key="name" value="{name}"/><metadata key="extruder" value="{comp_ids[0][2]}"/>{parts}</object>')
+        oid += 1
+    model = ('<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="de-DE" '
+             'xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
+             '<metadata name="Application">Kugelwerk-Stand</metadata>'
+             f'<resources>{"".join(res)}</resources><build>{"".join(build)}</build></model>')
+    with zipfile.ZipFile(pfad, 'w', zipfile.ZIP_DEFLATED) as z:
+        z.writestr('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/><Default Extension="config" ContentType="text/xml"/></Types>')
+        z.writestr('_rels/.rels', '<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>')
+        z.writestr('3D/3dmodel.model', model)
+        z.writestr('Metadata/model_settings.config', '<?xml version="1.0" encoding="UTF-8"?>\n<config>' + ''.join(cfg) + '</config>')
+
+
+def schreibe_stl(pfad, man):
+    v, t = netz(man)
+    tri = v[t]
+    n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    n /= np.maximum(np.linalg.norm(n, axis=1), 1e-12)[:, None]
+    data = np.zeros(len(t), dtype=[('n', '<f4', 3), ('v', '<f4', (3, 3)), ('a', '<u2')])
+    data['n'] = n; data['v'] = tri
+    with open(pfad, 'wb') as f:
+        f.write(b'Kugelwerk Stand'.ljust(80, b' ')); f.write(np.uint32(len(t)).tobytes()); f.write(data.tobytes())
+
+
+# ------------------------------------------------------------------ Leuchtschild: Teile
+IN_X0, IN_X1 = WAND, W - WAND                       # Innenraum x
+FR_Y0, FR_Y1 = WAND, WAND + SCHLITZ                 # Front-Schlitz (y)
+RU_Y1 = D - WAND; RU_Y0 = RU_Y1 - SCHLITZ           # Rückwand-Schlitz (y)
+PANEL_B = (IN_X1 - IN_X0) - 2 * SPIEL               # Breite Front/Rückwand
+PANEL_H = H - WAND - 0.4                            # Höhe Front/Rückwand (steht auf dem Boden)
+FENSTER = (RAHMEN, W - RAHMEN, RAHMEN, H - STECK)   # sichtbares Fenster vorne (x0, x1, z0, z1)
+
+
+def gehaeuse():
+    aussen = hoch(rund_rechteck(0, 0, W, D, R_AUSSEN), 0, H)
+    innen = Manifold.cube((IN_X1 - IN_X0, D - 2 * WAND, H)).translate((IN_X0, WAND, WAND))
+    g = aussen - innen
+    # Fenster vorne (oben offen, untere Ecken rund) – in x/z gezeichnet, durch die Frontwand geschnitten
+    fx0, fx1, fz0, _ = FENSTER
+    fenster2d = unary_union([rund_rechteck(fx0, fz0, fx1, H + 20, 3), box(fx0, fz0 + 3, fx1, H + 20)])
+    g = g - _xz_platte(fenster2d, -1, WAND + 0.01)
+    # Fenster hinten (für Kabel/Licht, Rand 4,5 mm unten, 8 mm seitlich)
+    hinten2d = box(8, 4.5, W - 8, H + 20)
+    hin = _xz_platte(hinten2d, D - WAND - 0.01, D + 1)
+    g = g - hin
+    # Halterippen hinter dem Front-Schlitz und vor dem Rückwand-Schlitz
+    for y0 in (FR_Y1, RU_Y0 - RIPPE):
+        for x0 in (IN_X0, IN_X1 - 4):
+            g = g + Manifold.cube((4, RIPPE, H - WAND)).translate((x0, y0, WAND))
+        g = g + Manifold.cube((IN_X1 - IN_X0, RIPPE, 4)).translate((IN_X0, y0, WAND))
+    return g
+
+
+def _xz_platte(form2d, y0, y1):
+    """2D-Form in der x/z-Ebene -> Körper von y0 bis y1."""
+    m = Manifold.extrude(zu_cs(form2d), y1 - y0)       # Form in x/y, Höhe in z
+    # Drehung um x um +90°: 2D-y wird Welt-z, Extrusion läuft nach -y
+    m = m.rotate((90, 0, 0))
+    return m.translate((0, y1, 0))
+
+
+def deckel():
+    platte = hoch(rund_rechteck(0, 0, W, D, R_AUSSEN), H, H + DECKEL)
+    # Steck-Rahmen nach unten (zwischen den Rippen), 1,6 mm Wand
+    x0, x1 = IN_X0 + SPIEL, IN_X1 - SPIEL
+    y0, y1 = FR_Y1 + RIPPE + SPIEL, RU_Y0 - RIPPE - SPIEL
+    rahmen = hoch(box(x0, y0, x1, y1).difference(box(x0 + 1.6, y0 + 1.6, x1 - 1.6, y1 - 1.6)), H - STECK, H)
+    # Blende vorne (schließt das Fenster oben) und hinten
+    blende_v = Manifold.cube((W - 2 * RAHMEN - 2 * SPIEL, WAND, STECK)).translate((RAHMEN + SPIEL, 0, H - STECK))
+    blende_h = Manifold.cube((W - 16 - 2 * SPIEL, WAND, STECK)).translate((8 + SPIEL, D - WAND, H - STECK))
+    return platte + rahmen + blende_v + blende_h
+
+
+def rueckwand():
+    p = rund_rechteck(0, 0, PANEL_B, PANEL_H, 1.0)
+    kabel = rund_rechteck(PANEL_B / 2 - 7, -2, PANEL_B / 2 + 7, 9, 2)        # Kabel-Durchlass unten
+    griff = rund_rechteck(PANEL_B / 2 - 8, PANEL_H - 9, PANEL_B / 2 + 8, PANEL_H - 4, 2.5)  # Griffloch oben
+    return hoch(p.difference(kabel).difference(griff), 0, 2.0)
+
+
+def front_inhalt(schrift_b, schrift_sb):
+    """Front-Platte (in x/y, y nach oben). Gibt (weiß, oliv) als 2D-Flächen zurück."""
+    platte = rund_rechteck(0, 0, PANEL_B, PANEL_H, 1.0)
+    # Fenster auf der Platte (Plattenursprung: x = IN_X0 + SPIEL, z = WAND)
+    ox, oz = IN_X0 + SPIEL, WAND
+    fx0, fx1, fz0, fz1 = FENSTER
+    fx0, fx1, fz0, fz1 = fx0 - ox, fx1 - ox, fz0 - oz, fz1 - oz
+    fenster = rund_rechteck(fx0, fz0, fx1, fz1, 3)
+    cx = (fx0 + fx1) / 2
+    oliv = [platte.difference(fenster)]
+
+    # Inhalt von oben nach unten
+    titel, tb = schrift_b.text('Deine Namenskugel', 5.6, 0.1)
+    modul = 2.15
+    qrf, n = qr_form(SHOP, modul, 0, 0)
+    qs = n * modul
+    z1, tb1 = schrift_b.text('scannen & bestellen', 4.6, 0.15)
+    z2, tb2 = schrift_sb.text('bezahlt wird an der Kasse', 3.5, 0.18)
+    pill_h = 7.4
+    # Höhen: Titel (mit Unterlänge g ~ 0.3*Kappe), Abstände in Modulen (Ruhezone >= 2 Module)
+    unter = 5.6 * 0.32
+    block = 5.6 + unter + 2.2 * modul + qs + 2.2 * modul + 4.6 + 3.2 + pill_h
+    y = fz0 + (fz1 - fz0 + block) / 2                       # oberer Rand des Blocks
+    y -= 5.6; oliv.append(zentriert(titel, tb, cx, y))
+    y -= unter + 2.2 * modul + qs
+    oliv.append(affinity.translate(qrf, cx - qs / 2, y))
+    y -= 2.2 * modul + 4.6; oliv.append(zentriert(z1, tb1, cx, y))
+    y -= 3.2 + pill_h
+    pill = rund_rechteck(cx - tb2 / 2 - 4.5, y, cx + tb2 / 2 + 4.5, y + pill_h, pill_h / 2)
+    text2 = zentriert(z2, tb2, cx, y + (pill_h - 3.5) / 2)
+    oliv.append(pill.difference(text2))                     # Text leuchtet weiß aus der Oliv-Fläche
+    # Eck-Berührungen (QR) vermeiden: Oliv minimal wachsen lassen -> saubere, geschlossene Körper
+    o = unary_union(oliv).buffer(0.02, join_style=2).intersection(platte)
+    w = platte.difference(o)
+    return w, o, (fx0, fx1, fz0, fz1)
+
+
+def front_teile(schrift_b, schrift_sb):
+    w, o, _ = front_inhalt(schrift_b, schrift_sb)
+    return hoch(w, 0, WEISS_DICKE), hoch(o, 0, OLIV_DICKE)
+
+
+# ------------------------------------------------------------------ Kassen-Karte + Ständer
+K_B, K_H, K_D = 72.0, 98.0, 2.4      # Karte
+
+def kassen_karte_2d(code, schrift_b, schrift_sb):
+    karte = rund_rechteck(0, 0, K_B, K_H, 6)
+    loch = Polygon([(K_B / 2 + 4 * math.cos(a), K_H - 7 + 4 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 40)])
+    karte = karte.difference(loch)
+    cx = K_B / 2
+    modul = 1.6
+    qrf, n = qr_form(f'{SHOP}?k={code}', modul, 0, 0)
+    qs = n * modul
+    rand = rund_rechteck(1.6, 1.6, K_B - 1.6, K_H - 1.6, 4.6).difference(rund_rechteck(3.2, 3.2, K_B - 3.2, K_H - 3.2, 3.2))
+    t1, b1 = schrift_b.text('KASSE', 5.2, 0.9)
+    t2, b2 = schrift_sb.text('nach dem Bezahlen', 3.3, 0.12)
+    t3, b3 = schrift_sb.text('mit dem Handy scannen', 3.3, 0.12)
+    qy = 15.0
+    oliv = unary_union([
+        rand,
+        affinity.translate(qrf, cx - qs / 2, qy),
+        zentriert(t1, b1, cx, qy + qs + 4.0),
+        zentriert(t2, b2, cx, 9.4),
+        zentriert(t3, b3, cx, 5.4),
+    ]).buffer(0.02, join_style=2).difference(loch)
+    return karte, oliv.intersection(karte)
+
+
+def kassen_karte(code, schrift_b, schrift_sb):
+    karte, oliv = kassen_karte_2d(code, schrift_b, schrift_sb)
+    weiss = hoch(karte, 0, K_D)
+    olivk = hoch(oliv, K_D, K_D + 0.8)
+    return weiss, olivk
+
+
+def kassen_staender():
+    """Keil mit Schlitz: hält die Karte leicht nach hinten geneigt (15°)."""
+    b, t, h = 84.0, 34.0, 16.0
+    fuss = hoch(rund_rechteck(0, 0, b, t, 4), 0, 4)
+    # Block mit schrägem Schlitz
+    block = hoch(rund_rechteck(4, 6, b - 4, t - 6, 3), 0, h)
+    schlitz = Manifold.cube((K_B + 1.0, K_D + 0.9 + 0.8, 40)).translate((-(K_B + 1.0) / 2, -(K_D + 1.7) / 2, 0))
+    schlitz = schlitz.rotate((-15, 0, 0)).translate((b / 2, t / 2, 3.0))
+    return (fuss + block) - schlitz
+
+
+# ------------------------------------------------------------------ Ausgabe
+def main():
+    aus = sys.argv[1] if len(sys.argv) > 1 else os.path.join(REPO, 'markt', '3d')
+    code = sys.argv[2] if len(sys.argv) > 2 else None
+    os.makedirs(aus, exist_ok=True)
+    sb = Schrift(os.path.join(REPO, 'fonts', 'josefin-latin-700.woff2'))
+    ssb = Schrift(os.path.join(REPO, 'fonts', 'josefin-latin-600.woff2'))
+
+    fw, fo = front_teile(sb, ssb)
+    geh = gehaeuse()
+    dk = deckel()
+    # Deckel umgedreht drucken (Oberseite auf der Platte)
+    dk_druck = dk.mirror((0, 0, 1)).translate((0, 0, H + DECKEL))
+    rw = rueckwand()
+    for n, m in [('front-weiss', fw), ('front-oliv', fo), ('gehaeuse', geh), ('deckel', dk_druck), ('rueckwand', rw)]:
+        assert m.status().name == 'NoError' and not m.is_empty(), n
+        schreibe_stl(os.path.join(aus, f'leuchtschild-{n}.stl'), m)
+
+    # alles auf einer Druckplatte (256 x 256): Front + Rückwand liegen flach, Gehäuse steht, Deckel liegt umgedreht
+    schreibe_3mf(os.path.join(aus, 'leuchtschild-komplett.3mf'), [
+        ('Front (Weiß + Oliv)', [('Front weiß', fw, 1), ('Front oliv', fo, 2)], (14, 125)),
+        ('Rückwand (Weiß)', [('Rückwand', rw, 1)], (14 + PANEL_B + 12, 125)),
+        ('Gehäuse (Oliv)', [('Gehäuse', geh, 2)], (14, 70)),
+        ('Deckel (Oliv)', [('Deckel', dk_druck, 2)], (14 + W + 14, 70)),
+    ])
+    schreibe_3mf(os.path.join(aus, 'leuchtschild-front.3mf'), [
+        ('Front (Weiß + Oliv)', [('Front weiß', fw, 1), ('Front oliv', fo, 2)], (80, 67))])
+
+    st = kassen_staender()
+    schreibe_stl(os.path.join(aus, 'kasse-staender.stl'), st)
+
+    if code:
+        kw, ko = kassen_karte(code, sb, ssb)
+        schreibe_3mf(os.path.join(aus, f'kasse-karte-{code}.3mf'), [
+            ('Kassen-Karte (Weiß + Oliv)', [('Karte weiß', kw, 1), ('Karte oliv', ko, 2)], (92, 79)),
+            ('Ständer (Oliv)', [('Ständer', st, 2)], (86, 10)),
+        ])
+        schreibe_stl(os.path.join(aus, f'kasse-karte-{code}-weiss.stl'), kw)
+        schreibe_stl(os.path.join(aus, f'kasse-karte-{code}-oliv.stl'), ko)
+    print('fertig:', aus)
+
+
+if __name__ == '__main__':
+    main()
