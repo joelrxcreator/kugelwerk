@@ -14,7 +14,7 @@ Ca. 10 × 12,4 × 4 cm, mit Fuß ca. 13,5 cm hoch. Weiß (Filament 1) + Oliv (Fi
 2. Lichterkette locker zusammengeknüllt ins Gehäuse legen, Batteriebox hinten unten raus durch die Kabel-Öffnung der Rückwand (Box hinter dem Schild verstecken).
 3. Rückwand in den hinteren Schlitz schieben.
 4. Deckel oben aufstecken.
-5. Gehäuse in den **Fuß** stellen → das Schild steht 10° nach hinten geneigt (besser lesbar). Die flache Stütze hinten verhindert Umkippen, darauf kann auch die Batteriebox liegen.
+5. Gehäuse in den **Fuß** stellen → das Schild steht 10° nach hinten geneigt (besser lesbar). Es steckt 5 mm tief im Fuß und liegt sicher auf. Die flache Stütze hinten verhindert Umkippen, darauf kann auch die Batteriebox liegen.
 
 Tipp: Warmweiße Lichterkette, ruhig 20–40 LEDs. Vorher im Dunkeln mit dem Handy testen.
 

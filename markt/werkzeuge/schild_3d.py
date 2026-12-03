@@ -241,7 +241,7 @@ def rueckwand():
 
 NEIGUNG = 10.0                     # Grad, um die das Schild nach hinten geneigt steht
 FUSS_RAND = 3.0                    # Rand um das Gehäuse
-FUSS_HOEHE = 3.0                   # so tief steckt das Gehäuse im Fuß
+FUSS_HOEHE = 5.0                   # so tief steckt das Gehäuse im Fuß
 STUETZE = 22.0                     # so weit ragt die Stütze hinten über den Fuß hinaus
 FUSS_AUFLAGE = 5.0                 # Auflage-Kante unter dem Gehäuse (Mitte bleibt offen = wenig Material)
 
@@ -267,6 +267,7 @@ def fuss():
     stuetze = Polygon([(W / 2 - 26, hy - 12), (W / 2 + 26, hy - 12), (W / 2 + 14, hy + STUETZE), (W / 2 - 14, hy + STUETZE)])
     stuetze = stuetze.buffer(-4, join_style=1).buffer(4, join_style=1)
     f = f + hoch(stuetze, z_min, z_min + 3.0)
+    f = f - dreh(hoch(tasche, 0, 80)) - dreh(hoch(innen, -60, 80))   # Stütze bleibt außen, nichts ragt in die Tasche
     return f.translate((0, 0, -z_min))
 
 
