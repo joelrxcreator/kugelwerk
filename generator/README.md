@@ -38,6 +38,7 @@ Drucker P1S · Düse 0,4 mm · Schicht 0,2 mm · Dicke 5 mm (in der App einstell
 8d. Motive verdecken den Namen möglichst wenig und ragen nicht in Buchstaben hinein (z. B. Pfote ins E bei „Emma“).
 9. **Name mittig nach Augenmaß**: Mitte aus Umriss + Schwerpunkt (Schnörkel zählen weniger), max. 80 × 36 mm – Großbuchstaben dürfen bis 30 mm hoch werden, auch wenn f/J/y weit hinausragen (sonst wird „Elif“ winzig). Sehr lange Namen → Hinweis.
 10. Gedruckt wird **umgedreht** (Schauseite auf der Platte) → Export gespiegelt.
+11. **Größe-Regler** (60–100 %, Standard 100 % ≈ 98 mm): Ring, Motive und Namensgröße werden kleiner, aber **Verbindungen bleiben ≥ 0,8 mm und Brücken behalten ihre echte Breite** (Prüfung wie immer). Unter 75 % Hinweis „erst eine Probe drucken“ (Schrift selbst wird dünn).
 
 ## Bekannte Grenzen / nächste Schritte
 - Mehrere Wörter („Oma & Opa“): je Name eine eigene Kugel bestellen – das Programm meldet das klar.

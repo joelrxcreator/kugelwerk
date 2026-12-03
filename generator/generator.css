@@ -35,3 +35,6 @@
 .aktionen { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-top: 18px; }
 .farbig { display: inline-flex; gap: 8px; align-items: center; font-weight: 600; color: var(--ink-2); }
 .klein { font-size: 13.5px; color: var(--ink-3); margin-top: 8px; max-width: 70ch; }
+.groesse input[type=range] { width: 120px; height: 40px; accent-color: var(--pine); }
+.groesse b { min-width: 92px; font-variant-numeric: tabular-nums; color: var(--ink); }
+@media (max-width: 760px) { .groesse input[type=range] { width: 90px; } .groesse b { min-width: 0; } }

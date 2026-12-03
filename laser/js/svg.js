@@ -4,7 +4,7 @@
 //   Rot     #FF0000 (Ebene 02) = AUSSCHNEIDEN (Linie)
 //   Blau    #0000FF (Ebene 01) = nur HILFSLINIE zum Ausrichten (Ausgabe aus)
 
-import * as G from '../../generator/js/geo.js?v=6';
+import * as G from '../../generator/js/geo.js?v=7';
 
 export const FARBE = { gravur: '#000000', schnitt: '#FF0000', hilfe: '#0000FF' };
 const ABSTAND = 5; // mm zwischen den Kugeln

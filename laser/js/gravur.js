@@ -3,10 +3,10 @@
 // und die Motive sitzen diagonal am Rand (wie bei der 3D-Kugel).
 // Alle Maße in mm, Mitte der Kugel = (0,0), y nach oben.
 
-import * as G from '../../generator/js/geo.js?v=6';
-import { nameZuForm } from '../../generator/js/schrift.js?v=6';
-import { MOTIVE } from '../../generator/js/einstellungen.js?v=6';
-import { teilForm } from '../../generator/js/kugel.js?v=6';
+import * as G from '../../generator/js/geo.js?v=7';
+import { nameZuForm } from '../../generator/js/schrift.js?v=7';
+import { MOTIVE } from '../../generator/js/einstellungen.js?v=7';
+import { teilForm } from '../../generator/js/kugel.js?v=7';
 
 export const GRAVUR = {
   rand: 0.07,          // Abstand Inhalt -> Kugelrand (Anteil vom Durchmesser), mind. 3 mm

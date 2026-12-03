@@ -3,6 +3,8 @@
 
 export const STANDARD = {
   hoehe: 5,              // Dicke der Kugel (in der App änderbar)
+  groesse: 1,            // ganze Kugel in Prozent (1 = 100 % ≈ 98 mm breit, in der App per Regler)
+  minGroesse: 0.6,       // kleiner geht der Regler nicht
   minVerbindung: 0.8,    // jede Verbindung mindestens so breit (2 Drucklinien bei 0,4-mm-Düse)
   zielVerbindung: 1.2,   // so breit versuchen wir sie zu machen
   brueckePunkt: 1.0,     // Breite der Brücke zu i-Punkten / Umlaut-Punkten

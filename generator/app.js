@@ -1,11 +1,11 @@
 // Bedienoberfläche des 3D-Generators.
 // Aufruf aus dem Backoffice: generator/?titel=Drucker%201&kugeln=[{"nr":"#07","name":"Emma","motiv":"herzen"}]
 
-import { schriftLaden, schriftSpeichern } from './js/schrift.js?v=6';
-import { baueKugel } from './js/kugel.js?v=6';
-import { vorschauSvg } from './js/vorschau.js?v=6';
-import { platte3mf, stl } from './js/export.js?v=6';
-import { MOTIVE, STANDARD } from './js/einstellungen.js?v=6';
+import { schriftLaden, schriftSpeichern } from './js/schrift.js?v=7';
+import { baueKugel } from './js/kugel.js?v=7';
+import { vorschauSvg } from './js/vorschau.js?v=7';
+import { platte3mf, stl } from './js/export.js?v=7';
+import { MOTIVE, STANDARD } from './js/einstellungen.js?v=7';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -18,7 +18,13 @@ const zustand = {
   ergebnisse: new Map(), // schluessel -> Kugel
   titel: '',
   hoehe: lies('kw.gen.hoehe', STANDARD.hoehe),
+  groesse: lies('kw.gen.groesse', 1),
 };
+const einst = () => ({ hoehe: zustand.hoehe, groesse: zustand.groesse });
+function zeigeGroesse() {
+  $('#groesse').value = Math.round(zustand.groesse * 100);
+  $('#groesseWert').textContent = `${Math.round(zustand.groesse * 100)} % · ${Math.round(98 * zustand.groesse)} mm`;
+}
 
 // ---------- Start ----------
 async function start() {
@@ -28,6 +34,7 @@ async function start() {
   if (!zustand.kugeln.length) zustand.kugeln = [{ nr: '', name: '', motiv: 'schneeflocken' }];
   $('#untertitel').textContent = zustand.titel || 'Druckplatte';
   $('#hoehe').value = zustand.hoehe;
+  zeigeGroesse();
 
   zustand.teileDaten = await (await fetch('vorlagen/teile.json?v=1')).json();
   try {
@@ -89,8 +96,8 @@ function eingabe(e) {
 }
 
 // ---------- Berechnen (parallel im Hintergrund, eine Kugel pro Rechner) ----------
-const VERSION = 6;
-const schluessel = k => `${k.name.trim()}|${k.motiv}`;
+const VERSION = 7;
+const schluessel = k => `${k.name.trim()}|${k.motiv}|${zustand.groesse}`;
 let rechner = [];           // { w, frei }
 const unterwegs = new Map(); // schluessel -> true
 const warteschlange = [];
@@ -129,7 +136,7 @@ function verteile() {
     const key = schluessel(k);
     if (zustand.ergebnisse.has(key)) { unterwegs.delete(key); continue; }
     r.frei = false; r.key = key;
-    r.w.postMessage({ typ: 'kugel', id: key, name: k.name.trim(), motiv: k.motiv, einstellungen: { hoehe: zustand.hoehe } });
+    r.w.postMessage({ typ: 'kugel', id: key, name: k.name.trim(), motiv: k.motiv, einstellungen: einst() });
   }
 }
 
@@ -140,7 +147,7 @@ function rechne() {
     const key = schluessel(k);
     if (!k.name.trim() || zustand.ergebnisse.has(key) || unterwegs.has(key)) continue;
     if (!zustand.puffer || typeof Worker === 'undefined') { // Notlösung ohne Hintergrund-Rechner
-      try { zustand.ergebnisse.set(key, baueKugel({ font: zustand.font, teileDaten: zustand.teileDaten, name: k.name, motiv: k.motiv, einstellungen: { hoehe: zustand.hoehe } })); }
+      try { zustand.ergebnisse.set(key, baueKugel({ font: zustand.font, teileDaten: zustand.teileDaten, name: k.name, motiv: k.motiv, einstellungen: einst() })); }
       catch (err) { zustand.ergebnisse.set(key, { fehler: err.message || String(err) }); }
       continue;
     }
@@ -221,6 +228,8 @@ $('#hoehe').addEventListener('change', e => {
   const v = Math.min(10, Math.max(2, parseFloat(String(e.target.value).replace(',', '.')) || STANDARD.hoehe));
   e.target.value = v; zustand.hoehe = v; merke('kw.gen.hoehe', v); // gilt beim Herunterladen
 });
+$('#groesse').addEventListener('input', e => { zustand.groesse = Math.max(STANDARD.minGroesse, (+e.target.value || 100) / 100); zeigeGroesse(); });
+$('#groesse').addEventListener('change', () => { merke('kw.gen.groesse', zustand.groesse); clearTimeout(timer); timer = setTimeout(rechne, 200); });
 $('#schriftKnopf').addEventListener('click', () => $('#schriftDatei').click());
 $('#schriftWaehlen').addEventListener('click', () => $('#schriftDatei').click());
 $('#schriftDatei').addEventListener('change', schriftGewaehlt);

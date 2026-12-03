@@ -4,9 +4,9 @@
 // 3. Motive diagonal an den Ring setzen, leicht verschieben/drehen, bis sie Ring UND Namen sicher berühren.
 // 4. Alles vereinigen und prüfen (ein Teil, Verbindungen >= 0,8 mm).
 
-import * as G from './geo.js?v=6';
-import { STANDARD, MOTIVE, SUCHE } from './einstellungen.js?v=6';
-import { nameZuForm, nameGlyphen } from './schrift.js?v=6';
+import * as G from './geo.js?v=7';
+import { STANDARD, MOTIVE, SUCHE } from './einstellungen.js?v=7';
+import { nameZuForm, nameGlyphen } from './schrift.js?v=7';
 
 const rad = g => g * Math.PI / 180;
 
@@ -454,8 +454,27 @@ function vereinfache(form, tol) {
 }
 
 // ---------- Hauptfunktion ----------
-export function baueKugel({ font, teileDaten, name, motiv, einstellungen = {} }) {
+// Ganze Kugel kleiner/größer (z. B. 0.8 = 80 %): Ring, Motive und Namensgröße werden mitskaliert,
+// die Druck-Mindestmaße (Verbindungen ≥ 0,8 mm, Brückenbreiten) bleiben in echten Millimetern.
+const MITSKALIEREN = ['nameMaxBreite', 'nameMaxHoehe', 'nameMaxKern', 'maxSchwung', 'maxSchieben', 'maxBeruehrung', 'abstandRing'];
+export function skaliereTeile(teileDaten, f) {
+  if (f === 1) return teileDaten;
+  const pt = p => p.map(([x, y]) => [x * f, y * f]);
+  const neu = {};
+  for (const [k, t] of Object.entries(teileDaten)) {
+    neu[k] = { ...t, breite: t.breite * f, hoehe: t.hoehe * f, flaechen: t.flaechen.map(fl => ({ aussen: pt(fl.aussen), loecher: fl.loecher.map(pt) })) };
+    if (t.innenRadius) neu[k].innenRadius = t.innenRadius * f;
+    if (t.aussenRadius) neu[k].aussenRadius = t.aussenRadius * f;
+  }
+  return neu;
+}
+
+export function baueKugel({ font, teileDaten: teileOriginal, name, motiv, einstellungen = {} }) {
   const cfg = { ...STANDARD, ...einstellungen };
+  const f = Math.min(1.2, Math.max(0.5, cfg.groesse || 1));
+  for (const k of MITSKALIEREN) cfg[k] = STANDARD[k] * f;
+  cfg.abstandRing = Math.max(1.2, cfg.abstandRing); // Name nie zu dicht am Ring
+  const teileDaten = skaliereTeile(teileOriginal, f);
   const protokoll = [];
   const ring = ringForm(teileDaten);
   const innen = teileDaten.ring.innenRadius, aussen = teileDaten.ring.aussenRadius;
@@ -576,5 +595,7 @@ export function pruefe({ gesamt, ring, nameForm, motive, cfg }) {
   // jeder Teil des Namens muss über ein Motiv am Ring hängen
   const namensTeile = G.teile(nameForm);
   if (namensTeile.length > 1) hinweise.push(`Name besteht aus ${namensTeile.length} Teilen (hält über die Motive)`);
+  // sehr klein: die Schrift selbst wird dünn (Verbindungen bleiben trotzdem ≥ minVerbindung)
+  if ((cfg.groesse || 1) < 0.75) hinweise.push(`Sehr klein (${Math.round(cfg.groesse * 100)} %) – feine Linien der Schrift werden dünn, erst eine Probe drucken`);
   return { ok: fehler.length === 0, fehler, hinweise };
 }

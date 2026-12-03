@@ -2,9 +2,9 @@
 // Aufruf aus dem Backoffice wie der 3D-Generator: laser/?titel=…&kugeln=[{"nr":"#07","name":"Emma","motiv":"herzen"}]
 // Schrift, Motive und die 3D-Kugel-Berechnung kommen aus ../generator/ (nichts doppelt).
 
-import { schriftLaden, schriftSpeichern } from '../generator/js/schrift.js?v=6';
-import { MOTIVE } from '../generator/js/einstellungen.js?v=6';
-import * as G from '../generator/js/geo.js?v=6';
+import { schriftLaden, schriftSpeichern } from '../generator/js/schrift.js?v=7';
+import { MOTIVE } from '../generator/js/einstellungen.js?v=7';
+import * as G from '../generator/js/geo.js?v=7';
 import { baueGravur } from './js/gravur.js?v=1';
 import { laserSvg, vorschau } from './js/svg.js?v=1';
 
@@ -109,7 +109,7 @@ const schluessel = k => z.art === 'gravur'
   ? `g|${k.name.trim()}|${k.motiv}|${z.form}|${z.dGravur}|${z.mitMotiv}`
   : `s|${k.name.trim()}|${k.motiv}`;
 
-const VERSION = 6;
+const VERSION = 7;
 let rechner = [];
 const unterwegs = new Set(), warteschlange = [];
 function rechnerBeenden() { rechner.forEach(r => r.w.terminate()); rechner = []; unterwegs.clear(); warteschlange.length = 0; }
