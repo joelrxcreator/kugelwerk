@@ -1,10 +1,11 @@
 # Markt-Material (einmalig für den Weihnachtsmarkt)
 
 ## 1 · Leuchtschild mit QR-Code (`3d/`)
-Ca. 10 × 12,4 × 4 cm. Weiß (Filament 1) + Oliv (Filament 2), Bambu P1S mit AMS.
+Ca. 10 × 12,4 × 4 cm, mit Fuß ca. 13,5 cm hoch. Weiß (Filament 1) + Oliv (Filament 2), Bambu P1S mit AMS.
 
-- **`leuchtschild-komplett.3mf`** in Bambu Studio öffnen → alle 4 Teile auf einer Platte, Farben schon zugeordnet.
-  Falls die Farben fehlen: Teil „Front oliv“ und Gehäuse/Deckel = Oliv, Rest = Weiß.
+- **`leuchtschild-komplett.3mf`** in Bambu Studio öffnen → alle 5 Teile auf einer Platte (256 × 256), Farben schon zugeordnet.
+  Falls die Farben fehlen: Teil „Front oliv“, Gehäuse, Deckel und Fuß = Oliv, Rest = Weiß.
+  Den Spülturm (Prime Tower) ggf. in die freie Ecke rechts unten ziehen.
 - Einstellungen: 0,2 mm Schicht, **keine Stützen**, Front **nicht** drehen (liegt flach, Schrift nach oben).
 - Die weiße Front ist nur 1,2 mm dick → Licht scheint durch. QR-Code und Schrift sind oliv und stehen 0,8 mm vor.
 
@@ -13,6 +14,7 @@ Ca. 10 × 12,4 × 4 cm. Weiß (Filament 1) + Oliv (Filament 2), Bambu P1S mit AM
 2. Lichterkette locker zusammengeknüllt ins Gehäuse legen, Batteriebox hinten unten raus durch die Kabel-Öffnung der Rückwand (Box hinter dem Schild verstecken).
 3. Rückwand in den hinteren Schlitz schieben.
 4. Deckel oben aufstecken.
+5. Gehäuse in den **Fuß** stellen → das Schild steht 10° nach hinten geneigt (besser lesbar, steht sicher).
 
 Tipp: Warmweiße Lichterkette, ruhig 20–40 LEDs. Vorher im Dunkeln mit dem Handy testen.
 

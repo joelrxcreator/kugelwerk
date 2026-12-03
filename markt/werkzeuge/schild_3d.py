@@ -6,6 +6,7 @@
      (blockieren das Licht) und stehen 0,8 mm vor.
    - Gehäuse (Oliv), Deckel (Oliv), Rückwand (Weiß, reflektiert das Licht nach vorne).
    Alles ohne Stützmaterial druckbar. Front + Rückwand werden von oben eingeschoben, Deckel steckt oben drauf.
+   Fuß (Oliv): Gehäuse hineinstellen -> Schild steht 10° nach hinten geneigt.
 2) Kassen-Karte (Weiß + Oliv) mit dem Kassen-QR – nur wenn der Code übergeben wird (NIE ins Repo!).
 3) Ständer für die Kassen-Karte (Oliv).
 
@@ -238,6 +239,31 @@ def rueckwand():
     return hoch(p.difference(kabel).difference(griff), 0, 2.0)
 
 
+NEIGUNG = 10.0                     # Grad, um die das Schild nach hinten geneigt steht
+FUSS_RAND = 3.0                    # Rand um das Gehäuse
+FUSS_HOEHE = 3.0                   # so tief steckt das Gehäuse im Fuß
+FUSS_AUFLAGE = 5.0                 # Auflage-Kante unter dem Gehäuse (Mitte bleibt offen = wenig Material)
+
+
+def fuss():
+    """Schlanker Keil-Fuß (Oliv): Gehäuse wird hineingestellt und steht dann um NEIGUNG nach hinten geneigt.
+    Im 'geneigten' System: Gehäuseboden liegt bei z=0, Gehäuse-Front bei y=0."""
+    sp = 0.4                                            # Spiel pro Seite
+    tasche = rund_rechteck(-sp, -sp, W + sp, D + sp, R_AUSSEN + sp)
+    aussen = tasche.buffer(FUSS_RAND, quad_segs=12)
+    innen = rund_rechteck(FUSS_AUFLAGE, FUSS_AUFLAGE, W - FUSS_AUFLAGE, D - FUSS_AUFLAGE, 2)
+    dreh = lambda m: m.rotate((-NEIGUNG, 0, 0))         # Oberseite kippt nach hinten (+y)
+    block = dreh(hoch(aussen, -2.0, FUSS_HOEHE))
+    z_min = block.bounding_box()[2]
+    # senkrecht bis zum Tisch verlängern, oben wieder schräg abschneiden
+    prisma = Manifold.extrude(block.project(), 60).translate((0, 0, z_min))
+    n = (0, -math.sin(math.radians(NEIGUNG)), -math.cos(math.radians(NEIGUNG)))  # zeigt nach "unten" im Kippsystem
+    f = prisma.trim_by_plane(n, -FUSS_HOEHE)
+    f = f - dreh(hoch(tasche, 0, 80)) - dreh(hoch(innen, -60, 80))
+    f = f.trim_by_plane((0, 0, 1), z_min)               # Unterseite flach
+    return f.translate((0, 0, -z_min))
+
+
 def front_inhalt(schrift_b, schrift_sb):
     """Front-Platte (in x/y, y nach oben). Gibt (weiß, oliv) als 2D-Flächen zurück."""
     platte = rund_rechteck(0, 0, PANEL_B, PANEL_H, 1.0)
@@ -338,7 +364,8 @@ def main():
     # Deckel umgedreht drucken (Oberseite auf der Platte)
     dk_druck = dk.mirror((0, 0, 1)).translate((0, 0, H + DECKEL))
     rw = rueckwand()
-    for n, m in [('front-weiss', fw), ('front-oliv', fo), ('gehaeuse', geh), ('deckel', dk_druck), ('rueckwand', rw)]:
+    fu = fuss()
+    for n, m in [('front-weiss', fw), ('front-oliv', fo), ('gehaeuse', geh), ('deckel', dk_druck), ('rueckwand', rw), ('fuss', fu)]:
         assert m.status().name == 'NoError' and not m.is_empty(), n
         schreibe_stl(os.path.join(aus, f'leuchtschild-{n}.stl'), m)
 
@@ -348,6 +375,7 @@ def main():
         ('Rückwand (Weiß)', [('Rückwand', rw, 1)], (14 + PANEL_B + 12, 125)),
         ('Gehäuse (Oliv)', [('Gehäuse', geh, 2)], (14, 70)),
         ('Deckel (Oliv)', [('Deckel', dk_druck, 2)], (14 + W + 14, 70)),
+        ('Fuß (Oliv)', [('Fuß', fu, 2)], (14 + FUSS_RAND + 0.4, 8)),
     ])
     schreibe_3mf(os.path.join(aus, 'leuchtschild-front.3mf'), [
         ('Front (Weiß + Oliv)', [('Front weiß', fw, 1), ('Front oliv', fo, 2)], (80, 67))])
