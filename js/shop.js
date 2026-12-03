@@ -211,13 +211,14 @@
 
       <footer class="foot">
         <div class="times"><div>Sa. 05.12. 15:30–21:00 Uhr<br>So. 06.12. 12:00–18:00 Uhr</div><span class="bar"></span><div>Kirchstraße<br>53797 Lohmar</div></div>
-        <div class="links"><button id="lookupBtn">Status nachschauen</button><button id="privacyBtn">Datenschutz</button></div>
+        <div class="links"><button id="lookupBtn">Status nachschauen</button><button id="privacyBtn">Datenschutz</button><button id="imprintBtn">Impressum</button></div>
         <img class="mbg" src="img/mbg-logo.svg" alt="MBG Lohmar">
       </footer>`;
     updateWait();
     $('#addBtn').onclick = addItem;
     $('#lookupBtn').onclick = () => openLookup();
     $('#privacyBtn').onclick = openPrivacy;
+    $('#imprintBtn').onclick = openImprint;
     renderCards();
     updateDock();
   }
@@ -415,15 +416,35 @@
     };
   }
 
+  // Anbieter / Verantwortlicher (E-Mail zusammengesetzt, damit Spam-Roboter sie schwerer finden)
+  const OWNER = { name: 'Joel Reksius', street: 'Bonner Straße 35a', city: '53797 Lohmar' };
+  const mail = () => ['jreksius', 'gmail.com'].join('@');
+  const ownerHtml = () => `<b>${OWNER.name}</b><br>${OWNER.street}<br>${OWNER.city}<br>E-Mail: <a href="mailto:${mail()}">${mail()}</a>`;
+
   function openPrivacy() {
     sheet(`<h3>Datenschutz</h3>
       <div class="legal">
-        <p>Wir speichern nur, was wir zum Drucken brauchen: die <b>Namen auf den Kugeln</b>, das gewählte Motiv und den Bestellstatus. Keine Konten, keine E-Mail, keine Telefonnummer, kein Tracking.</p>
+        <p>Wir speichern nur, was wir zum Drucken brauchen: die <b>Namen auf den Kugeln</b>, das gewählte Motiv und den Bestellstatus. Keine Konten, keine E-Mail, keine Telefonnummer, kein Tracking, keine Cookies.</p>
         <p>Damit du deine Bestellung später wiederfindest, merkt sich <b>dein Browser</b> einen zufälligen Abholschlüssel. Andere können deine Bestellung nicht sehen.</p>
-        <p>Die Daten liegen bei unserem Datenbank-Anbieter (Supabase, Server in Frankfurt) und werden <b>nach dem Weihnachtsmarkt gelöscht</b>.</p>
+        <p>Die Bestelldaten liegen bei unserem Datenbank-Anbieter (Supabase, Server in Frankfurt) und werden <b>nach dem Weihnachtsmarkt gelöscht</b>. Zweck: Abwicklung deiner Bestellung (Art. 6 Abs. 1 lit. b DSGVO).</p>
+        <p>Die Seite selbst liegt bei GitHub Pages (GitHub Inc.). Beim Aufruf verarbeitet GitHub technisch nötige Daten wie deine IP-Adresse, um die Seite auszuliefern und vor Missbrauch zu schützen. Schriften und Bilder liegen auf unserer Seite – es werden keine Inhalte von Google o. Ä. geladen.</p>
+        <p>Du hast das Recht auf Auskunft, Berichtigung und Löschung deiner Daten sowie auf Beschwerde bei einer Datenschutz-Aufsichtsbehörde. Melde dich einfach am Stand oder per E-Mail.</p>
+        <p><small class="legal-h">Verantwortlich</small>${ownerHtml()}</p>
       </div>
       <button class="btn secondary block" style="margin-top:20px" data-close>Verstanden</button>`);
   }
+
+  function openImprint() {
+    sheet(`<h3>Impressum</h3>
+      <div class="legal">
+        <p><small class="legal-h">Angaben gemäß § 5 DDG</small>${ownerHtml()}</p>
+        <p>Verkauf von 3D-gedruckten Namenskugeln am Stand der MBG Lohmar auf dem Lohmarer Familien- und Kunsthandwerker-Weihnachtsmarkt. Der gesamte Gewinn wird für eine Mädchenstation in Kenia verwendet.</p>
+        <p><small class="legal-h">Verantwortlich für den Inhalt (§ 18 Abs. 2 MStV)</small>${OWNER.name}, Anschrift wie oben.</p>
+        <p>Motive, Fotos und Gestaltung: eigene Arbeiten bzw. mit eigenen Fotos erstellt. Schrift der Kugeln: „Heartland Script“ (lizenziert).</p>
+      </div>
+      <button class="btn secondary block" style="margin-top:20px" data-close>Schließen</button>`);
+  }
+
 
   // Status per Nummer: App-Nummer (12) oder Zettel-Nummer (Z017). Zeigt nur den Status –
   // abgeholt wird nur mit der eigenen Bestellseite (App) bzw. dem Abholschein (Papier).
