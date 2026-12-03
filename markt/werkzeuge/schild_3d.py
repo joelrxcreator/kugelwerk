@@ -2,8 +2,8 @@
 """Einmalig: 3D-Druckdateien für den Stand (Bambu Lab P1S + AMS, Weiß + Oliv).
 
 1) Leuchtschild „Deine Weihnachtskugel“ (ca. 10 x 12,7 x 3 cm, im Fuß ca. 13,5 cm hoch):
-   - Front (Weiß + Oliv): weiße Fläche lässt das Licht durch, QR-Code/Text/Rand in Oliv gehen ganz durch
-     (blockieren das Licht) und stehen 0,4 mm vor.
+   - Front (Weiß + Oliv): unten eine durchgehende weiße Platte (1,2 mm, lässt Licht durch, keine Lichtlücken),
+     oben drauf 0,4 mm Oliv (QR-Code, Text, Rand) -> nur ein Farbwechsel. Fenster an allen 4 Ecken gefast.
    Unter dem QR: 1 scannen & bestellen · 2 an der Kasse bezahlen · 3 hier am Stand abholen.
    - Gehäuse (Oliv), Deckel (Oliv), Rückwand (Weiß, reflektiert das Licht nach vorne).
    Alles ohne Stützmaterial druckbar. Front + Rückwand werden von oben eingeschoben, Deckel steckt oben drauf.
@@ -39,8 +39,8 @@ RAHMEN = 6.0                       # Rahmenbreite vorne (Fenster = W - 2*RAHMEN)
 SCHLITZ = 2.0                      # Schlitzbreite für Front/Rückwand (Platten 1,6 mm + 2 x 0,2 mm)
 RIPPE = 2.0                        # Halterippen hinter dem Schlitz
 SPIEL = 0.2                        # Spiel pro Seite (P1S druckt genau)
-WEISS_DICKE = 1.2                  # weiße Fläche (lässt Licht durch)
-OLIV_DICKE = 1.6                   # Oliv geht ganz durch + 0,4 mm erhaben
+WEISS_DICKE = 1.2                  # weiße Platte, durchgehend (lässt Licht durch, keine Lücken)
+OLIV_DICKE = 1.6                   # Gesamtdicke Front: Oliv liegt als 0,4-mm-Schicht OBEN auf dem Weiß
 DECKEL = 3.0
 STECK = 6.0                        # Steck-Tiefe Deckel / Höhe Blende
 
@@ -307,7 +307,7 @@ def front_inhalt(schrift_b, schrift_sb):
     ox, oz = IN_X0 + SPIEL, WAND
     fx0, fx1, fz0, fz1 = FENSTER
     fx0, fx1, fz0, fz1 = fx0 - ox, fx1 - ox, fz0 - oz, fz1 - oz
-    fenster = _fenster_form(fx0, fx1, fz0, fz1)
+    fenster = fase_rechteck(fx0, fz0, fx1, fz1, 3.0)       # alle 4 Ecken gefast
     cx = (fx0 + fx1) / 2
     oliv = [platte.difference(fenster)]
 
@@ -339,13 +339,13 @@ def front_inhalt(schrift_b, schrift_sb):
         oliv.append(affinity.translate(form, x0 + 7.5, yy))
     # Eck-Berührungen (QR) vermeiden: Oliv minimal wachsen lassen -> saubere, geschlossene Körper
     o = unary_union(oliv).buffer(0.02, join_style=2).intersection(platte)
-    w = platte.difference(o)
+    w = platte                                              # Weiß: volle Platte (nur 1 Farbwechsel beim Druck)
     return w, o, (fx0, fx1, fz0, fz1)
 
 
 def front_teile(schrift_b, schrift_sb):
     w, o, _ = front_inhalt(schrift_b, schrift_sb)
-    return hoch(w, 0, WEISS_DICKE), hoch(o, 0, OLIV_DICKE)
+    return hoch(w, 0, WEISS_DICKE), hoch(o, WEISS_DICKE, OLIV_DICKE)
 
 
 # ------------------------------------------------------------------ Kassen-Karte + Ständer

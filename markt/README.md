@@ -7,7 +7,8 @@
   Falls die Farben fehlen: Teil „Front oliv“, Gehäuse, Deckel und Fuß = Oliv, Rest = Weiß.
   Den Spülturm (Prime Tower) ggf. in die freie Ecke rechts unten ziehen.
 - Einstellungen: 0,2 mm Schicht, **keine Stützen**, Front **nicht** drehen (liegt flach, Schrift nach oben).
-- Die weiße Front ist nur 1,2 mm dick → Licht scheint durch. QR-Code und Schrift sind oliv und stehen 0,4 mm vor.
+- Front: unten eine durchgehende weiße Platte (1,2 mm, Licht scheint durch, keine Lichtlücken), oben drauf 0,4 mm Oliv (QR, Schrift, Rand) → nur **ein** Farbwechsel. Fenster an allen 4 Ecken gefast.
+  Nur die Front neu drucken? → **`leuchtschild-front.3mf`**.
 
 **Zusammenbau**
 1. Front von oben in den vorderen Schlitz des Gehäuses schieben (QR nach vorn).
