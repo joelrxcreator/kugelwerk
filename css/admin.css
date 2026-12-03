@@ -368,5 +368,6 @@ body { background: var(--bg); min-height: 100vh; }
 .no-sum b { font-size: 24px; color: var(--ink); }
 .no-hint { color: var(--ink-3); font-size: 13px; margin: 6px 6px 4px; }
 .od-3d { width: 100%; margin-top: 16px; }
+.od-laser { margin-top: 8px; }
 .dlg .acts a.btn { text-decoration: none; }
 @media (max-width: 520px) { .no-mot { margin-left: 0; } .no-mot button span { display: none; } }

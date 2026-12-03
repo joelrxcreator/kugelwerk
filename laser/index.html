@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Laser-Generator · Namenskugeln</title>
+  <meta name="theme-color" content="#fffbf3">
+  <script>
+    (function () { var t = 'auto'; try { t = JSON.parse(localStorage.getItem('kw.theme')) || 'auto'; } catch (e) { }
+      document.documentElement.setAttribute('data-theme', t); })();
+  </script>
+  <link rel="icon" href="../img/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../css/base.css?v=5">
+  <link rel="stylesheet" href="../css/admin.css?v=5">
+  <link rel="stylesheet" href="../generator/generator.css?v=1">
+  <link rel="stylesheet" href="laser.css?v=1">
+</head>
+<body>
+  <header class="bar">
+    <a class="tbtn icon" id="zurueck" href="../admin.html" title="Zurück zum Backoffice" aria-label="Zurück zum Backoffice">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+    </a>
+    <div class="title">Laser-Generator <small id="untertitel">für LightBurn</small></div>
+    <div class="spacer"></div>
+    <button class="tbtn" id="schriftKnopf" type="button"></button>
+    <input id="schriftDatei" type="file" accept=".otf,.ttf,font/otf,font/ttf" hidden>
+  </header>
+
+  <main class="gen">
+    <section id="ohneSchrift" class="hinweis" hidden>
+      <h2>Einmalig: Schrift auswählen</h2>
+      <p>Wähle deine gekaufte Datei <b>„Heartland Script“ (.otf oder .ttf)</b>. Sie bleibt nur hier im Browser auf diesem Computer gespeichert und wird nirgends hochgeladen.</p>
+      <button class="btn" id="schriftWaehlen" type="button">Schrift-Datei wählen</button>
+    </section>
+
+    <section class="optionen">
+      <div class="seg" role="radiogroup" aria-label="Was macht der Laser?">
+        <button type="button" data-art="gravur">Gravieren</button>
+        <button type="button" data-art="schnitt">Ausschneiden</button>
+      </div>
+      <div class="seg" id="formWahl" role="radiogroup" aria-label="Form">
+        <button type="button" data-form="kreis">Runde Scheibe</button>
+        <button type="button" data-form="kugel">Kugel mit Kappe</button>
+      </div>
+      <label class="hoehe">Größe <input id="durchmesser" type="number" min="40" max="200" step="1" inputmode="numeric"> mm</label>
+      <label class="farbig" id="mitMotivBox"><input type="checkbox" id="mitMotiv"> Motive mit gravieren</label>
+      <label class="farbig" id="ausschneidenBox"><input type="checkbox" id="ausschneiden"> Scheibe auch ausschneiden</label>
+    </section>
+    <p class="klein" id="erklaerung"></p>
+
+    <section class="eingabe">
+      <div id="zeilen"></div>
+      <button class="btn secondary small" id="plus" type="button">+ Kugel</button>
+    </section>
+
+    <section class="ergebnis">
+      <div id="karten" class="karten"></div>
+      <div class="aktionen">
+        <button class="btn pine" id="ladenSvg" type="button" disabled>SVG für LightBurn herunterladen</button>
+      </div>
+      <details class="hinweis anleitung">
+        <summary>So geht’s in LightBurn</summary>
+        <ol>
+          <li>Datei öffnen: <b>Datei → Importieren</b> (oder einfach ins Fenster ziehen). Die Größe stimmt schon (Millimeter).</li>
+          <li>Die Farben sind die Ebenen:
+            <ul>
+              <li><span class="punkt schwarz"></span><b>Schwarz = Gravieren</b> → Modus „Füllen“</li>
+              <li><span class="punkt rot"></span><b>Rot = Ausschneiden</b> → Modus „Linie“</li>
+              <li><span class="punkt blau"></span><b>Blau = nur Hilfslinie</b> (Umriss der Kugel zum Ausrichten) → „Ausgabe“ ausschalten</li>
+            </ul>
+          </li>
+          <li>Leistung und Geschwindigkeit wie immer für dein Holz einstellen.</li>
+          <li>Bei mehreren Kugeln liegen sie nebeneinander. Man kann sie in LightBurn auch einzeln verschieben.</li>
+        </ol>
+      </details>
+    </section>
+  </main>
+
+  <script src="../vendor/opentype.min.js"></script>
+  <script src="../vendor/clipper.js"></script>
+  <script src="../vendor/earcut.min.js"></script>
+  <script type="module" src="app.js?v=1"></script>
+</body>
+</html>

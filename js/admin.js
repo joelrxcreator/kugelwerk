@@ -328,6 +328,7 @@
       <div class="plist">${items.map(i => `<div><span class="no">${ono(i.order)}</span><span class="nm">${esc(i.name)}</span><span class="vchip">${esc(label2(i.variant))}</span><button class="mini-btn" data-copy="${esc(i.name)}" title="Name kopieren">${I('copy')}</button></div>`).join('')}</div>
       <div class="pactions">
         <a class="btn secondary" href="${genLink(label, items)}" target="kugelwerk-generator" title="Fertige 3MF-Datei für Bambu Studio erzeugen">${I('download')} 3D-Datei</a>
+        <a class="btn secondary" href="${genLink(label, items, 'laser')}" target="kugelwerk-laser" title="SVG-Datei für den Laser (LightBurn) erzeugen">${I('download')} Laser</a>
         <button class="btn pine" data-finish="${pl.id}">${I('check')} Druck fertig</button>
         <button class="btn secondary" data-time="${pl.id}" title="Druckzeit anpassen">${I('clock')} ${pl.minutes} Min.</button>
         <button class="btn secondary" data-abort="${pl.id}" title="Abbrechen – Kugeln zurück in die Warteschlange">${I('undo')}</button>
@@ -336,9 +337,9 @@
   }
 
   // Link zum 3D-Generator (generator/) mit den Kugeln dieser Platte
-  function genLink(titel, items) {
+  function genLink(titel, items, ordner = 'generator') {
     const kugeln = items.map(i => ({ nr: ono(i.order), name: i.name, motiv: i.variant }));
-    return `generator/?titel=${encodeURIComponent(titel)}&kugeln=${encodeURIComponent(JSON.stringify(kugeln))}`;
+    return `${ordner}/?titel=${encodeURIComponent(titel)}&kugeln=${encodeURIComponent(JSON.stringify(kugeln))}`;
   }
 
   function readyHtml(o) {
@@ -461,7 +462,8 @@
         <div class="group">${(o.items || []).map(i => `<div class="row">${motifIco(i.variant)}<div class="lbl"><b class="od-name">${esc(i.name)}</b><small>${esc(label(i.variant))} · ${ist(i)}</small></div>
           <button class="mini-btn" data-copy="${esc(i.name)}" title="Name kopieren">${I('copy')}</button>
           <button class="mini-btn" data-edit="${i.id}" title="Name oder Motiv ändern">${I('pencil')}</button></div>`).join('')}</div>
-        ${o.status === 'bezahlt' ? `<a class="btn secondary od-3d" href="${genLink(ono(o), (o.items || []).map(i => ({ ...i, order: o })))}" target="kugelwerk-generator">${I('download')} 3D-Datei für diese Bestellung</a>` : ''}
+        ${o.status === 'bezahlt' ? `<a class="btn secondary od-3d" href="${genLink(ono(o), (o.items || []).map(i => ({ ...i, order: o })))}" target="kugelwerk-generator">${I('download')} 3D-Datei für diese Bestellung</a>
+          <a class="btn secondary od-3d od-laser" href="${genLink(ono(o), (o.items || []).map(i => ({ ...i, order: o })), 'laser')}" target="kugelwerk-laser">${I('download')} Laser-Datei für diese Bestellung</a>` : ''}
         <div class="group-title">Möglichkeiten</div>
         <div class="od-actions">${A.length ? A.map(([t, a, k, q], n) => `<button class="btn ${k}" data-act="${n}">${esc(t)}</button>`).join('') : '<p class="od-none">Keine weiteren Aktionen.</p>'}</div>
       </div>`;
