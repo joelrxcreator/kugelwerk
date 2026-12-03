@@ -7,14 +7,14 @@ Ca. 10 × 12,4 × 4 cm, mit Fuß ca. 13,5 cm hoch. Weiß (Filament 1) + Oliv (Fi
   Falls die Farben fehlen: Teil „Front oliv“, Gehäuse, Deckel und Fuß = Oliv, Rest = Weiß.
   Den Spülturm (Prime Tower) ggf. in die freie Ecke rechts unten ziehen.
 - Einstellungen: 0,2 mm Schicht, **keine Stützen**, Front **nicht** drehen (liegt flach, Schrift nach oben).
-- Die weiße Front ist nur 1,2 mm dick → Licht scheint durch. QR-Code und Schrift sind oliv und stehen 0,8 mm vor.
+- Die weiße Front ist nur 1,2 mm dick → Licht scheint durch. QR-Code und Schrift sind oliv und stehen 0,4 mm vor.
 
 **Zusammenbau**
 1. Front von oben in den vorderen Schlitz des Gehäuses schieben (QR nach vorn).
 2. Lichterkette locker zusammengeknüllt ins Gehäuse legen, Batteriebox hinten unten raus durch die Kabel-Öffnung der Rückwand (Box hinter dem Schild verstecken).
 3. Rückwand in den hinteren Schlitz schieben.
 4. Deckel oben aufstecken.
-5. Gehäuse in den **Fuß** stellen → das Schild steht 10° nach hinten geneigt (besser lesbar, steht sicher).
+5. Gehäuse in den **Fuß** stellen → das Schild steht 10° nach hinten geneigt (besser lesbar). Die flache Stütze hinten verhindert Umkippen, darauf kann auch die Batteriebox liegen.
 
 Tipp: Warmweiße Lichterkette, ruhig 20–40 LEDs. Vorher im Dunkeln mit dem Handy testen.
 

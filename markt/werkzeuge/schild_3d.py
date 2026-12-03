@@ -3,7 +3,7 @@
 
 1) Leuchtschild „Deine Namenskugel“ (ca. 10 x 12,7 x 4 cm):
    - Front (Weiß + Oliv): weiße Fläche lässt das Licht durch, QR-Code/Text/Rand in Oliv gehen ganz durch
-     (blockieren das Licht) und stehen 0,8 mm vor.
+     (blockieren das Licht) und stehen 0,4 mm vor.
    - Gehäuse (Oliv), Deckel (Oliv), Rückwand (Weiß, reflektiert das Licht nach vorne).
    Alles ohne Stützmaterial druckbar. Front + Rückwand werden von oben eingeschoben, Deckel steckt oben drauf.
    Fuß (Oliv): Gehäuse hineinstellen -> Schild steht 10° nach hinten geneigt.
@@ -33,11 +33,11 @@ W, D, H = 100.0, 40.0, 124.0       # Gehäuse außen (Breite, Tiefe, Höhe ohne 
 WAND = 2.4                         # Wandstärke
 R_AUSSEN = 6.0                     # Eckenradius außen
 RAHMEN = 6.0                       # Rahmenbreite vorne (Fenster = W - 2*RAHMEN)
-SCHLITZ = 2.5                      # Schlitzbreite für Front/Rückwand
+SCHLITZ = 2.1                      # Schlitzbreite für Front/Rückwand (Platten 1,6 mm + Spiel)
 RIPPE = 2.0                        # Halterippen hinter dem Schlitz
 SPIEL = 0.3                        # Spiel pro Seite
 WEISS_DICKE = 1.2                  # weiße Fläche (lässt Licht durch)
-OLIV_DICKE = 2.0                   # Oliv geht ganz durch + 0,8 mm erhaben
+OLIV_DICKE = 1.6                   # Oliv geht ganz durch + 0,4 mm erhaben
 DECKEL = 3.0
 STECK = 6.0                        # Steck-Tiefe Deckel / Höhe Blende
 
@@ -236,12 +236,13 @@ def rueckwand():
     p = rund_rechteck(0, 0, PANEL_B, PANEL_H, 1.0)
     kabel = rund_rechteck(PANEL_B / 2 - 7, -2, PANEL_B / 2 + 7, 9, 2)        # Kabel-Durchlass unten
     griff = rund_rechteck(PANEL_B / 2 - 8, PANEL_H - 9, PANEL_B / 2 + 8, PANEL_H - 4, 2.5)  # Griffloch oben
-    return hoch(p.difference(kabel).difference(griff), 0, 2.0)
+    return hoch(p.difference(kabel).difference(griff), 0, OLIV_DICKE)
 
 
 NEIGUNG = 10.0                     # Grad, um die das Schild nach hinten geneigt steht
 FUSS_RAND = 3.0                    # Rand um das Gehäuse
 FUSS_HOEHE = 3.0                   # so tief steckt das Gehäuse im Fuß
+STUETZE = 22.0                     # so weit ragt die Stütze hinten über den Fuß hinaus
 FUSS_AUFLAGE = 5.0                 # Auflage-Kante unter dem Gehäuse (Mitte bleibt offen = wenig Material)
 
 
@@ -261,6 +262,11 @@ def fuss():
     f = prisma.trim_by_plane(n, -FUSS_HOEHE)
     f = f - dreh(hoch(tasche, 0, 80)) - dreh(hoch(innen, -60, 80))
     f = f.trim_by_plane((0, 0, 1), z_min)               # Unterseite flach
+    # kleine Stütze nach hinten (gegen Umkippen), flach und zur Spitze schmaler
+    hy = f.bounding_box()[4]
+    stuetze = Polygon([(W / 2 - 26, hy - 12), (W / 2 + 26, hy - 12), (W / 2 + 14, hy + STUETZE), (W / 2 - 14, hy + STUETZE)])
+    stuetze = stuetze.buffer(-4, join_style=1).buffer(4, join_style=1)
+    f = f + hoch(stuetze, z_min, z_min + 3.0)
     return f.translate((0, 0, -z_min))
 
 
@@ -371,11 +377,11 @@ def main():
 
     # alles auf einer Druckplatte (256 x 256): Front + Rückwand liegen flach, Gehäuse steht, Deckel liegt umgedreht
     schreibe_3mf(os.path.join(aus, 'leuchtschild-komplett.3mf'), [
-        ('Front (Weiß + Oliv)', [('Front weiß', fw, 1), ('Front oliv', fo, 2)], (14, 125)),
-        ('Rückwand (Weiß)', [('Rückwand', rw, 1)], (14 + PANEL_B + 12, 125)),
-        ('Gehäuse (Oliv)', [('Gehäuse', geh, 2)], (14, 70)),
-        ('Deckel (Oliv)', [('Deckel', dk_druck, 2)], (14 + W + 14, 70)),
-        ('Fuß (Oliv)', [('Fuß', fu, 2)], (14 + FUSS_RAND + 0.4, 8)),
+        ('Front (Weiß + Oliv)', [('Front weiß', fw, 1), ('Front oliv', fo, 2)], (14, 124)),
+        ('Rückwand (Weiß)', [('Rückwand', rw, 1)], (14 + PANEL_B + 12, 124)),
+        ('Gehäuse (Oliv)', [('Gehäuse', geh, 2)], (14, 78)),
+        ('Deckel (Oliv)', [('Deckel', dk_druck, 2)], (14 + W + 14, 78)),
+        ('Fuß (Oliv)', [('Fuß', fu, 2)], (14 + FUSS_RAND + 0.4, 7)),
     ])
     schreibe_3mf(os.path.join(aus, 'leuchtschild-front.3mf'), [
         ('Front (Weiß + Oliv)', [('Front weiß', fw, 1), ('Front oliv', fo, 2)], (80, 67))])
