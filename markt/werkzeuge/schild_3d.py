@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Einmalig: 3D-Druckdateien für den Stand (Bambu Lab P1S + AMS, Weiß + Oliv).
 
-1) Leuchtschild „Deine Namenskugel“ (ca. 10 x 12,7 x 4 cm):
+1) Leuchtschild „Deine Namenskugel“ (ca. 10 x 12,7 x 3 cm, im Fuß ca. 13,5 cm hoch):
    - Front (Weiß + Oliv): weiße Fläche lässt das Licht durch, QR-Code/Text/Rand in Oliv gehen ganz durch
      (blockieren das Licht) und stehen 0,4 mm vor.
    - Gehäuse (Oliv), Deckel (Oliv), Rückwand (Weiß, reflektiert das Licht nach vorne).
    Alles ohne Stützmaterial druckbar. Front + Rückwand werden von oben eingeschoben, Deckel steckt oben drauf.
-   Fuß (Oliv): Gehäuse hineinstellen -> Schild steht 10° nach hinten geneigt.
+   Fuß (Oliv): Gehäuse hineinstellen -> Schild steht 10° nach hinten geneigt, Stütze hinten gegen Umkippen.
+   Spiel 0,2 mm pro Seite, Außenkanten gefast.
 2) Kassen-Karte (Weiß + Oliv) mit dem Kassen-QR – nur wenn der Code übergeben wird (NIE ins Repo!).
 3) Ständer für die Kassen-Karte (Oliv).
 
@@ -29,13 +30,14 @@ REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 SHOP = 'https://joelrxcreator.github.io/kugelwerk/'
 
 # ------------------------------------------------------------------ Maße Leuchtschild (mm)
-W, D, H = 100.0, 40.0, 124.0       # Gehäuse außen (Breite, Tiefe, Höhe ohne Deckel)
+W, D, H = 100.0, 30.0, 124.0       # Gehäuse außen (Breite, Tiefe, Höhe ohne Deckel)
 WAND = 2.4                         # Wandstärke
-R_AUSSEN = 6.0                     # Eckenradius außen
+FASE = 2.0                         # Fase an den senkrechten Außenkanten
+FASE_KANTE = 0.8                   # Fase an Unter-/Oberkanten
 RAHMEN = 6.0                       # Rahmenbreite vorne (Fenster = W - 2*RAHMEN)
-SCHLITZ = 2.1                      # Schlitzbreite für Front/Rückwand (Platten 1,6 mm + Spiel)
+SCHLITZ = 2.0                      # Schlitzbreite für Front/Rückwand (Platten 1,6 mm + 2 x 0,2 mm)
 RIPPE = 2.0                        # Halterippen hinter dem Schlitz
-SPIEL = 0.3                        # Spiel pro Seite
+SPIEL = 0.2                        # Spiel pro Seite (P1S druckt genau)
 WEISS_DICKE = 1.2                  # weiße Fläche (lässt Licht durch)
 OLIV_DICKE = 1.6                   # Oliv geht ganz durch + 0,4 mm erhaben
 DECKEL = 3.0
@@ -104,6 +106,19 @@ def zentriert(form, breite, cx, grundlinie):
 # ------------------------------------------------------------------ Geometrie-Helfer
 def rund_rechteck(x0, y0, x1, y1, r):
     return box(x0 + r, y0 + r, x1 - r, y1 - r).buffer(r, quad_segs=12) if r > 0 else box(x0, y0, x1, y1)
+
+
+def fase_rechteck(x0, y0, x1, y1, c):
+    """Rechteck mit abgeschrägten (gefasten) Ecken."""
+    return box(x0 + c, y0 + c, x1 - c, y1 - c).buffer(c, join_style=3) if c > 0 else box(x0, y0, x1, y1)
+
+
+def fasen_koerper(form, z0, z1, unten=0.0, oben=0.0):
+    """Konvexe Grundform hochziehen, Unter-/Oberkante 45° gefast."""
+    teile = [hoch(form, z0 + unten, z1 - oben)]
+    if unten: teile.append(hoch(form.buffer(-unten, join_style=2), z0, z0 + 0.01))
+    if oben: teile.append(hoch(form.buffer(-oben, join_style=2), z1 - 0.01, z1))
+    return Manifold.batch_hull(teile)
 
 
 def zu_cs(form):
@@ -193,23 +208,27 @@ FENSTER = (RAHMEN, W - RAHMEN, RAHMEN, H - STECK)   # sichtbares Fenster vorne (
 
 
 def gehaeuse():
-    aussen = hoch(rund_rechteck(0, 0, W, D, R_AUSSEN), 0, H)
+    aussen = fasen_koerper(fase_rechteck(0, 0, W, D, FASE), 0, H, unten=FASE_KANTE)
     innen = Manifold.cube((IN_X1 - IN_X0, D - 2 * WAND, H)).translate((IN_X0, WAND, WAND))
     g = aussen - innen
-    # Fenster vorne (oben offen, untere Ecken rund) – in x/z gezeichnet, durch die Frontwand geschnitten
+    # Fenster vorne: oben offen (wird vom Deckel geschlossen -> keine Brücke beim Druck), untere Ecken gefast
     fx0, fx1, fz0, _ = FENSTER
-    fenster2d = unary_union([rund_rechteck(fx0, fz0, fx1, H + 20, 3), box(fx0, fz0 + 3, fx1, H + 20)])
-    g = g - _xz_platte(fenster2d, -1, WAND + 0.01)
-    # Fenster hinten (für Kabel/Licht, Rand 4,5 mm unten, 8 mm seitlich)
-    hinten2d = box(8, 4.5, W - 8, H + 20)
-    hin = _xz_platte(hinten2d, D - WAND - 0.01, D + 1)
-    g = g - hin
+    g = g - _xz_platte(_fenster_form(fx0, fx1, fz0, H + 20), -1, WAND + 0.01)
+    # Rückwand geschlossen (mehr Licht nach vorne), nur ein Kabelloch unten – Spitzbogen statt Brücke
+    cx = W / 2
+    loch = Polygon([(cx - 5, 7), (cx + 5, 7), (cx + 5, 12), (cx, 17), (cx - 5, 12)])
+    g = g - _xz_platte(loch, D - WAND - 0.01, D + 1)
     # Halterippen hinter dem Front-Schlitz und vor dem Rückwand-Schlitz
     for y0 in (FR_Y1, RU_Y0 - RIPPE):
         for x0 in (IN_X0, IN_X1 - 4):
             g = g + Manifold.cube((4, RIPPE, H - WAND)).translate((x0, y0, WAND))
         g = g + Manifold.cube((IN_X1 - IN_X0, RIPPE, 4)).translate((IN_X0, y0, WAND))
     return g
+
+
+def _fenster_form(x0, x1, z0, z1, c=3.0):
+    """Fenster mit gefasten unteren Ecken (oben gerade)."""
+    return Polygon([(x0 + c, z0), (x1 - c, z0), (x1, z0 + c), (x1, z1), (x0, z1), (x0, z0 + c)])
 
 
 def _xz_platte(form2d, y0, y1):
@@ -221,53 +240,62 @@ def _xz_platte(form2d, y0, y1):
 
 
 def deckel():
-    platte = hoch(rund_rechteck(0, 0, W, D, R_AUSSEN), H, H + DECKEL)
+    platte = fasen_koerper(fase_rechteck(0, 0, W, D, FASE), H, H + DECKEL, oben=FASE_KANTE)
     # Steck-Rahmen nach unten (zwischen den Rippen), 1,6 mm Wand
     x0, x1 = IN_X0 + SPIEL, IN_X1 - SPIEL
     y0, y1 = FR_Y1 + RIPPE + SPIEL, RU_Y0 - RIPPE - SPIEL
     rahmen = hoch(box(x0, y0, x1, y1).difference(box(x0 + 1.6, y0 + 1.6, x1 - 1.6, y1 - 1.6)), H - STECK, H)
-    # Blende vorne (schließt das Fenster oben) und hinten
-    blende_v = Manifold.cube((W - 2 * RAHMEN - 2 * SPIEL, WAND, STECK)).translate((RAHMEN + SPIEL, 0, H - STECK))
-    blende_h = Manifold.cube((W - 16 - 2 * SPIEL, WAND, STECK)).translate((8 + SPIEL, D - WAND, H - STECK))
-    return platte + rahmen + blende_v + blende_h
+    # Blende vorne: schließt das Fenster oben bündig mit der Front
+    blende = Manifold.cube((W - 2 * RAHMEN - 2 * SPIEL, WAND, STECK)).translate((RAHMEN + SPIEL, 0, H - STECK))
+    return platte + rahmen + blende
 
 
 def rueckwand():
+    """Weiß, reflektiert das Licht nach vorne. Kabel-Durchlass unten, Griffloch oben."""
     p = rund_rechteck(0, 0, PANEL_B, PANEL_H, 1.0)
-    kabel = rund_rechteck(PANEL_B / 2 - 7, -2, PANEL_B / 2 + 7, 9, 2)        # Kabel-Durchlass unten
-    griff = rund_rechteck(PANEL_B / 2 - 8, PANEL_H - 9, PANEL_B / 2 + 8, PANEL_H - 4, 2.5)  # Griffloch oben
+    kabel = fase_rechteck(PANEL_B / 2 - 7, -3, PANEL_B / 2 + 7, 16, 2)
+    griff = rund_rechteck(PANEL_B / 2 - 8, PANEL_H - 9, PANEL_B / 2 + 8, PANEL_H - 4, 2.5)
     return hoch(p.difference(kabel).difference(griff), 0, OLIV_DICKE)
 
 
 NEIGUNG = 10.0                     # Grad, um die das Schild nach hinten geneigt steht
 FUSS_RAND = 3.0                    # Rand um das Gehäuse
 FUSS_HOEHE = 5.0                   # so tief steckt das Gehäuse im Fuß
-STUETZE = 22.0                     # so weit ragt die Stütze hinten über den Fuß hinaus
+STUETZE = 24.0                     # so weit ragt die Stütze hinten über den Fuß hinaus
 FUSS_AUFLAGE = 5.0                 # Auflage-Kante unter dem Gehäuse (Mitte bleibt offen = wenig Material)
+
+
+def _fuss_kipp(m):
+    return m.rotate((-NEIGUNG, 0, 0))                  # Oberseite kippt nach hinten (+y)
+
+
+def fuss_z_min():
+    aussen = fase_rechteck(0, 0, W, D, FASE).buffer(SPIEL + FUSS_RAND, join_style=2)
+    return _fuss_kipp(hoch(aussen, -2.0, FUSS_HOEHE)).bounding_box()[2]
 
 
 def fuss():
     """Schlanker Keil-Fuß (Oliv): Gehäuse wird hineingestellt und steht dann um NEIGUNG nach hinten geneigt.
     Im 'geneigten' System: Gehäuseboden liegt bei z=0, Gehäuse-Front bei y=0."""
-    sp = 0.4                                            # Spiel pro Seite
-    tasche = rund_rechteck(-sp, -sp, W + sp, D + sp, R_AUSSEN + sp)
-    aussen = tasche.buffer(FUSS_RAND, quad_segs=12)
-    innen = rund_rechteck(FUSS_AUFLAGE, FUSS_AUFLAGE, W - FUSS_AUFLAGE, D - FUSS_AUFLAGE, 2)
-    dreh = lambda m: m.rotate((-NEIGUNG, 0, 0))         # Oberseite kippt nach hinten (+y)
-    block = dreh(hoch(aussen, -2.0, FUSS_HOEHE))
+    tasche = fase_rechteck(0, 0, W, D, FASE).buffer(SPIEL, join_style=2)
+    aussen = tasche.buffer(FUSS_RAND, join_style=2)
+    innen = fase_rechteck(FUSS_AUFLAGE, FUSS_AUFLAGE, W - FUSS_AUFLAGE, D - FUSS_AUFLAGE, 2)
+    block = _fuss_kipp(hoch(aussen, -2.0, FUSS_HOEHE))
     z_min = block.bounding_box()[2]
-    # senkrecht bis zum Tisch verlängern, oben wieder schräg abschneiden
-    prisma = Manifold.extrude(block.project(), 60).translate((0, 0, z_min))
+    # senkrecht bis zum Tisch verlängern (Unterkante gefast), oben wieder schräg abschneiden
+    proj = block.project()
+    from manifold3d import JoinType
+    prisma = Manifold.batch_hull([
+        Manifold.extrude(proj.offset(-FASE_KANTE, JoinType.Miter), 0.01).translate((0, 0, z_min)),
+        Manifold.extrude(proj, 60).translate((0, 0, z_min + FASE_KANTE))])
     n = (0, -math.sin(math.radians(NEIGUNG)), -math.cos(math.radians(NEIGUNG)))  # zeigt nach "unten" im Kippsystem
     f = prisma.trim_by_plane(n, -FUSS_HOEHE)
-    f = f - dreh(hoch(tasche, 0, 80)) - dreh(hoch(innen, -60, 80))
-    f = f.trim_by_plane((0, 0, 1), z_min)               # Unterseite flach
-    # kleine Stütze nach hinten (gegen Umkippen), flach und zur Spitze schmaler
+    # kleine Stütze nach hinten (gegen Umkippen), flach, zur Spitze schmaler, Ecken gefast
     hy = f.bounding_box()[4]
     stuetze = Polygon([(W / 2 - 26, hy - 12), (W / 2 + 26, hy - 12), (W / 2 + 14, hy + STUETZE), (W / 2 - 14, hy + STUETZE)])
-    stuetze = stuetze.buffer(-4, join_style=1).buffer(4, join_style=1)
-    f = f + hoch(stuetze, z_min, z_min + 3.0)
-    f = f - dreh(hoch(tasche, 0, 80)) - dreh(hoch(innen, -60, 80))   # Stütze bleibt außen, nichts ragt in die Tasche
+    stuetze = stuetze.buffer(-3, join_style=2).buffer(3, join_style=3)
+    f = f + fasen_koerper(stuetze, z_min, z_min + 3.0, oben=0.6)
+    f = f - _fuss_kipp(hoch(tasche, 0, 80)) - _fuss_kipp(hoch(innen, -60, 80))
     return f.translate((0, 0, -z_min))
 
 
@@ -278,7 +306,7 @@ def front_inhalt(schrift_b, schrift_sb):
     ox, oz = IN_X0 + SPIEL, WAND
     fx0, fx1, fz0, fz1 = FENSTER
     fx0, fx1, fz0, fz1 = fx0 - ox, fx1 - ox, fz0 - oz, fz1 - oz
-    fenster = rund_rechteck(fx0, fz0, fx1, fz1, 3)
+    fenster = _fenster_form(fx0, fx1, fz0, fz1)
     cx = (fx0 + fx1) / 2
     oliv = [platte.difference(fenster)]
 
@@ -347,12 +375,12 @@ def kassen_karte(code, schrift_b, schrift_sb):
 
 
 def kassen_staender():
-    """Keil mit Schlitz: hält die Karte leicht nach hinten geneigt (15°)."""
+    """Keil mit Schlitz: hält die Karte leicht nach hinten geneigt (15°). Karte 2,4 mm + 0,8 mm Relief, 0,3 mm Spiel."""
     b, t, h = 84.0, 34.0, 16.0
-    fuss = hoch(rund_rechteck(0, 0, b, t, 4), 0, 4)
-    # Block mit schrägem Schlitz
-    block = hoch(rund_rechteck(4, 6, b - 4, t - 6, 3), 0, h)
-    schlitz = Manifold.cube((K_B + 1.0, K_D + 0.9 + 0.8, 40)).translate((-(K_B + 1.0) / 2, -(K_D + 1.7) / 2, 0))
+    fuss = fasen_koerper(fase_rechteck(0, 0, b, t, 3), 0, 4, unten=0.6)
+    block = fasen_koerper(fase_rechteck(4, 6, b - 4, t - 6, 2), 0, h, oben=0.8)
+    sd = K_D + 0.8 + 0.6
+    schlitz = Manifold.cube((K_B + 0.8, sd, 40)).translate((-(K_B + 0.8) / 2, -sd / 2, 0))
     schlitz = schlitz.rotate((-15, 0, 0)).translate((b / 2, t / 2, 3.0))
     return (fuss + block) - schlitz
 
@@ -377,12 +405,14 @@ def main():
         schreibe_stl(os.path.join(aus, f'leuchtschild-{n}.stl'), m)
 
     # alles auf einer Druckplatte (256 x 256): Front + Rückwand liegen flach, Gehäuse steht, Deckel liegt umgedreht
+    def an(m, x, y):                       # Teil mit seiner linken unteren Ecke an (x, y) setzen
+        bb = m.bounding_box(); return (x - bb[0], y - bb[1])
     schreibe_3mf(os.path.join(aus, 'leuchtschild-komplett.3mf'), [
-        ('Front (Weiß + Oliv)', [('Front weiß', fw, 1), ('Front oliv', fo, 2)], (14, 124)),
-        ('Rückwand (Weiß)', [('Rückwand', rw, 1)], (14 + PANEL_B + 12, 124)),
-        ('Gehäuse (Oliv)', [('Gehäuse', geh, 2)], (14, 78)),
-        ('Deckel (Oliv)', [('Deckel', dk_druck, 2)], (14 + W + 14, 78)),
-        ('Fuß (Oliv)', [('Fuß', fu, 2)], (14 + FUSS_RAND + 0.4, 7)),
+        ('Front (Weiß + Oliv)', [('Front weiß', fw, 1), ('Front oliv', fo, 2)], an(fo, 14, 110)),
+        ('Rückwand (Weiß)', [('Rückwand', rw, 1)], an(rw, 14 + PANEL_B + 14, 110)),
+        ('Gehäuse (Oliv)', [('Gehäuse', geh, 2)], an(geh, 14, 72)),
+        ('Deckel (Oliv)', [('Deckel', dk_druck, 2)], an(dk_druck, 14 + W + 14, 72)),
+        ('Fuß (Oliv)', [('Fuß', fu, 2)], an(fu, 14, 4)),
     ])
     schreibe_3mf(os.path.join(aus, 'leuchtschild-front.3mf'), [
         ('Front (Weiß + Oliv)', [('Front weiß', fw, 1), ('Front oliv', fo, 2)], (80, 67))])

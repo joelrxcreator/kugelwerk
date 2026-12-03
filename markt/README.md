@@ -1,7 +1,7 @@
 # Markt-Material (einmalig für den Weihnachtsmarkt)
 
 ## 1 · Leuchtschild mit QR-Code (`3d/`)
-Ca. 10 × 12,4 × 4 cm, mit Fuß ca. 13,5 cm hoch. Weiß (Filament 1) + Oliv (Filament 2), Bambu P1S mit AMS.
+Ca. 10 × 12,4 × 3 cm, mit Fuß ca. 13,5 cm hoch. Spiel 0,2 mm pro Seite, Außenkanten gefast. Weiß (Filament 1) + Oliv (Filament 2), Bambu P1S mit AMS.
 
 - **`leuchtschild-komplett.3mf`** in Bambu Studio öffnen → alle 5 Teile auf einer Platte (256 × 256), Farben schon zugeordnet.
   Falls die Farben fehlen: Teil „Front oliv“, Gehäuse, Deckel und Fuß = Oliv, Rest = Weiß.
@@ -11,8 +11,8 @@ Ca. 10 × 12,4 × 4 cm, mit Fuß ca. 13,5 cm hoch. Weiß (Filament 1) + Oliv (Fi
 
 **Zusammenbau**
 1. Front von oben in den vorderen Schlitz des Gehäuses schieben (QR nach vorn).
-2. Lichterkette locker zusammengeknüllt ins Gehäuse legen, Batteriebox hinten unten raus durch die Kabel-Öffnung der Rückwand (Box hinter dem Schild verstecken).
-3. Rückwand in den hinteren Schlitz schieben.
+2. Das LED-Ende der Lichterkette von hinten durch das kleine Loch unten in der Gehäuse-Rückseite fädeln, Kette locker zusammengeknüllt und gleichmäßig verteilt ins Gehäuse legen. Batteriebox bleibt draußen (auf die Stütze hinten legen).
+3. Weiße Rückwand (Reflektor) in den hinteren Schlitz schieben – Kabel durch die Aussparung unten führen.
 4. Deckel oben aufstecken.
 5. Gehäuse in den **Fuß** stellen → das Schild steht 10° nach hinten geneigt (besser lesbar). Es steckt 5 mm tief im Fuß und liegt sicher auf. Die flache Stütze hinten verhindert Umkippen, darauf kann auch die Batteriebox liegen.
 
