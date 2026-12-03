@@ -28,9 +28,9 @@
   ];
   const MOTIF_ICON = { herzen: 'heart', sterne: 'star', glanzsterne: 'sparkles', schneeflocken: 'snowflake', pfoten: 'paw' };
   const SOFT = { glanzsterne: 'Glanz&shy;sterne', schneeflocken: 'Schnee&shy;flocken' };
-  const img = key => `img/v-${key}.jpg?v=2`;
-  const thumb = key => `img/v-${key}-s.jpg?v=2`;
-  const motif = key => `<span class="motif">${I(MOTIF_ICON[key] || 'star')}</span>`;
+  // schlichtes Motiv-Zeichen aus den echten Druck-Umrissen (js/motive.js), sonst Linien-Icon
+  const glyph = key => (window.KW_MOTIF && window.KW_MOTIF(key)) || I(MOTIF_ICON[key] || 'star');
+  const motif = key => `<span class="motif">${glyph(key)}</span>`;
 
   // ---------- Zustand ----------
   const S = {
@@ -103,6 +103,54 @@
     } else el.innerHTML = '';
   }
 
+  // ---------- Hinweis vom Stand (im Backoffice eingetippt) ----------
+  function renderNotice() {
+    const box = $('#notice'); if (!box) return;
+    const t = S.info && S.info.notice;
+    if (!t) { box.innerHTML = ''; box.dataset.sig = ''; return; }
+    const lv = S.info.notice_level === 'info' ? 'info' : 'warn';
+    const sig = lv + '|' + t;
+    if (box.dataset.sig === sig) return;
+    box.dataset.sig = sig;
+    box.innerHTML = `<div class="notice ${lv}" role="status"><span class="notice-ico">${I(lv === 'info' ? 'info' : 'alert')}</span>
+      <div><small>Hinweis vom Stand</small><p>${esc(t)}</p></div></div>`;
+  }
+
+  // ---------- Wartezeit schon vor dem Bestellen ----------
+  const etaCache = {};   // Anzahl Kugeln -> { eta, too_late }
+  function updateWait() {
+    const el = $('#waitCard'); if (!el) return;
+    const i = S.info;
+    if (!i || !canOrder()) { el.innerHTML = ''; return; }
+    const eta = i.eta || new Date(Date.now() + i.wait_minutes * 60000).toISOString();
+    el.innerHTML = `<div class="wait-card">
+        <div class="wc-main"><small><span class="live-dot"></span>Aktuelle Wartezeit</small><b class="num">ca. ${i.wait_minutes} Min.</b></div>
+        <div class="wc-eta"><small>Abholbereit</small><b class="num">gegen ${hhmm(eta)}</b></div>
+      </div>
+      <p class="wait-note">Live – zählt ab dem Bezahlen. Bei mehreren Kugeln siehst du unten die genaue Zeit.</p>`;
+  }
+  let etaT, etaSeq = 0;
+  let dockEtaKey = '';
+  function updateDockEta(force = false) {
+    const el = $('#dockEta'); if (!el) return;
+    const n = S.draft.length, i = S.info;
+    const key = n + '|' + (i ? i.eta + i.accepting + i.sold_out : '');
+    if (!force && key === dockEtaKey) return;
+    dockEtaKey = key;
+    if (!i || !canOrder()) { el.textContent = ''; el.className = 'dock-eta'; return; }
+    const show = e => {
+      if (e.too_late) { el.textContent = ' · heute nicht mehr machbar'; el.className = 'dock-eta late'; }
+      else { el.textContent = ` · fertig ca. ${hhmm(e.eta)} Uhr`; el.className = 'dock-eta'; }
+    };
+    if (n === 1 && i.eta) return show({ eta: i.eta, too_late: i.sold_out });
+    if (etaCache[n]) show(etaCache[n]);
+    clearTimeout(etaT);
+    const seq = ++etaSeq;
+    etaT = setTimeout(() => rpc('estimate', { p_count: n }).then(e => {
+      etaCache[n] = e; if (seq === etaSeq && S.draft.length === n) show(e);
+    }).catch(() => { }), etaCache[n] ? 0 : 250);
+  }
+
   // ---------- Navigation ----------
   function go(view, token = null, push = true) {
     S.view = view; S.current = token;
@@ -138,11 +186,12 @@
           <span class="hero-badge"><span class="dot"></span>Live hier am Stand 3D-gedruckt</span>
         </div>
         <h1>Deine Baumkugel<br>mit deinem Namen</h1>
-        <p class="lead">Name eingeben, Motiv wählen – wir drucken sie dir direkt hier am Stand${info && canOrder() ? `. Abholbereit in ca. ${info.wait_minutes} Minuten.` : '.'}</p>
+        <p class="lead">Name eingeben, Motiv wählen – wir drucken sie dir direkt hier am Stand.</p>
         <div class="price-row">
           <span class="pill">${eur(p.info.price_single)} pro Kugel</span>
           <span class="pill beige">ab ${p.info.bulk_from} Stück nur ${eur(p.info.price_bulk)}</span>
         </div>
+        <div id="waitCard"></div>
         <p class="charity">${I('heart')}<span>Der gesamte Gewinn wird für eine Mädchenstation in Kenia verwendet.</span></p>
         ${info && !info.accepting ? `<div class="note-box warn">${I('clock')}<span>Gerade nehmen wir keine neuen Bestellungen an. Du kannst deine Kugel schon gestalten – schau gleich nochmal vorbei.</span></div>` : ''}
         ${info && info.accepting && info.sold_out ? `<div class="note-box warn">${I('clock')}<span>Für heute sind leider alle Druckplätze vergeben – unsere Drucker schaffen bis Marktende keine weiteren Kugeln. Danke für dein Verständnis!</span></div>` : ''}
@@ -165,6 +214,7 @@
         <div class="links"><button id="lookupBtn">Status nachschauen</button><button id="privacyBtn">Datenschutz</button></div>
         <img class="mbg" src="img/mbg-logo.svg" alt="MBG Lohmar">
       </footer>`;
+    updateWait();
     $('#addBtn').onclick = addItem;
     $('#lookupBtn').onclick = () => openLookup();
     $('#privacyBtn').onclick = openPrivacy;
@@ -182,9 +232,7 @@
     box.querySelectorAll('.var').forEach(b => b.onclick = () => {
       S.draft[S.active].variant = b.dataset.v; saveDraft();
       box.querySelectorAll('.var').forEach(x => x.setAttribute('aria-pressed', x === b));
-      const ph = $('#activePhoto');
-      if (ph) { ph.src = img(b.dataset.v); const w = ph.closest('.photo'); w.classList.remove('bump'); void w.offsetWidth; w.classList.add('bump'); }
-      const cap = $('#activeCap'); if (cap) cap.textContent = labelOf(b.dataset.v);
+      const ic = b.querySelector('.var-ico'); if (ic) { ic.classList.remove('bump'); void ic.offsetWidth; ic.classList.add('bump'); }
     });
     const inp = $('#nameInput');
     if (inp) {
@@ -201,7 +249,6 @@
     return `<article class="kcard" data-i="${i}">
       <div class="kcard-head"><span class="eyebrow">Kugel ${i + 1}</span>
         ${multi ? `<button class="icon-btn" data-del="${i}" aria-label="Kugel ${i + 1} entfernen">${I('trash')}</button>` : '<span style="height:44px"></span>'}</div>
-      <div class="photo"><img id="activePhoto" src="${img(it.variant)}" alt="Beispielfoto ${esc(labelOf(it.variant))}"><span class="photo-cap">Echtes Beispiel · <b id="activeCap">${esc(labelOf(it.variant))}</b></span></div>
       <div class="kcard-body">
         <div>
           <input id="nameInput" class="input" type="text" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false"
@@ -214,7 +261,7 @@
           <div class="eyebrow" style="margin:0 2px 10px">Motiv wählen</div>
           <div class="variants" role="group" aria-label="Motiv">
             ${S.variants.map(v => `<button class="var" data-v="${v.key}" aria-pressed="${v.key === it.variant}">
-              <img src="${thumb(v.key)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><span>${SOFT[v.key] || esc(v.label)}</span></button>`).join('')}
+              <span class="var-ico">${glyph(v.key)}</span><span>${SOFT[v.key] || esc(v.label)}</span></button>`).join('')}
           </div>
         </div>
       </div>
@@ -298,7 +345,7 @@
     $('#dockTotal').textContent = eur(p.total);
     const st = $('#dockStrike'); st.hidden = !p.bulk; st.textContent = eur(p.full);
     const btn = $('#dockBtn'); btn.disabled = !canOrder(); btn.textContent = 'Weiter'; btn.onclick = openCheckout;
-    updateBulkHint();
+    updateBulkHint(); updateDockEta();
   }
 
   // ---------- Sheets ----------
@@ -737,13 +784,16 @@
   async function loadInfo() {
     try {
       const info = await rpc('public_info');
-      const before = S.info ? `${S.info.accepting}|${S.info.sold_out}|${S.info.wait_minutes}` : '';
+      const before = S.info ? `${S.info.accepting}|${S.info.sold_out}` : '';
       S.info = info;
       if (Array.isArray(info.variants) && info.variants.length) S.variants = info.variants;
       const keys = S.variants.map(v => v.key);
       S.draft.forEach(it => { if (!keys.includes(it.variant)) it.variant = keys[0]; });
       const typing = document.activeElement && document.activeElement.tagName === 'INPUT';
-      if (S.view === 'shop' && `${info.accepting}|${info.sold_out}|${info.wait_minutes}` !== before) { if (!typing) renderShop(); else updateDock(); }
+      for (const k in etaCache) delete etaCache[k];
+      renderNotice();
+      if (S.view === 'shop' && `${info.accepting}|${info.sold_out}` !== before) { if (!typing) renderShop(); else updateDock(); }
+      else if (S.view === 'shop') { updateWait(); updateDock(); }
       renderTop();
     } catch { /* offline – Gestalten geht trotzdem */ }
   }
@@ -771,7 +821,7 @@
   }
   function startPolling() {
     setInterval(() => { if (document.visibilityState === 'visible') refreshOrders(); }, 10000);
-    setInterval(() => { if (document.visibilityState === 'visible' && S.view === 'shop') loadInfo(); }, 45000);
+    setInterval(() => { if (document.visibilityState === 'visible') loadInfo(); }, 30000);
     setInterval(() => { if (S.view === 'order' && document.visibilityState === 'visible') { const o = S.orders.find(x => x.token === S.current); const sc = $('#statusCard'); if (o && sc) sc.innerHTML = statusCard(o, phase(o)); } }, 30000);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { refreshOrders(); loadInfo(); } });
   }

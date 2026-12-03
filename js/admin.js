@@ -97,6 +97,46 @@
     });
   }
 
+  // ---------- Hinweis für Kunden (erscheint oben auf der Bestellseite) ----------
+  const NOTICE_PRESETS = [
+    'Gerade ist sehr viel los – die Wartezeit ist länger als sonst. Danke für deine Geduld!',
+    'Kurze Pause – in ca. 15 Minuten drucken wir weiter.',
+    'Für heute sind nur noch wenige Druckplätze frei.'
+  ];
+  function openNotice() {
+    const st = S.data.settings;
+    let level = st.notice_level === 'info' ? 'info' : 'warn';
+    const scrim = document.createElement('div'); scrim.className = 'modal-scrim dlg-scrim';
+    const d = document.createElement('div'); d.className = 'dlg notice-dlg'; d.setAttribute('role', 'dialog');
+    d.innerHTML = `<h3>Hinweis für Kunden</h3>
+      <p>Erscheint sofort oben auf der Bestellseite – für alle, die gerade bestellen oder warten.</p>
+      <textarea class="input" id="ntText" rows="3" maxlength="220" placeholder="z. B. Gerade ist viel los – die Wartezeit ist etwas länger.">${esc(st.notice || '')}</textarea>
+      <div class="nt-count" id="ntCount"></div>
+      <div class="nt-presets">${NOTICE_PRESETS.map((t, i) => `<button class="nt-chip" data-pre="${i}">${esc(t)}</button>`).join('')}</div>
+      <div class="seg" role="radiogroup" aria-label="Art des Hinweises" style="margin-top:14px">
+        <button role="radio" data-lv="warn" aria-checked="${level === 'warn'}">${I('alert')} Warnung</button>
+        <button role="radio" data-lv="info" aria-checked="${level === 'info'}">${I('info')} Info</button></div>
+      <div class="acts">${st.notice ? `<button class="btn secondary" data-a="off" style="margin-right:auto">Entfernen</button>` : ''}<button class="btn secondary" data-a="0">Abbrechen</button><button class="btn pine" data-a="1">Anzeigen</button></div>`;
+    document.body.append(scrim, d);
+    requestAnimationFrame(() => { scrim.classList.add('show'); d.classList.add('show'); });
+    const ta = $('#ntText', d), cnt = $('#ntCount', d);
+    const upd = () => { cnt.textContent = `${ta.value.length} / 220`; };
+    ta.oninput = upd; upd();
+    d.querySelectorAll('[data-pre]').forEach(b => b.onclick = () => { ta.value = NOTICE_PRESETS[+b.dataset.pre]; upd(); ta.focus(); });
+    d.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { level = b.dataset.lv; d.querySelectorAll('[data-lv]').forEach(x => x.setAttribute('aria-checked', x === b)); });
+    const close = () => { scrim.remove(); d.remove(); };
+    scrim.onclick = close;
+    d.onkeydown = e => { if (e.key === 'Escape') close(); };
+    d.querySelectorAll('[data-a]').forEach(b => b.onclick = async () => {
+      const a = b.dataset.a;
+      if (a === '0') return close();
+      const text = a === 'off' ? '' : ta.value.trim();
+      if (a === '1' && !text) { ta.focus(); return; }
+      if (await act('admin_update_settings', { p_patch: { notice: text, notice_level: level } }, text ? 'Hinweis wird angezeigt' : 'Hinweis entfernt')) close();
+    });
+    setTimeout(() => ta.focus(), 50);
+  }
+
   // ---------- Login ----------
   function renderLogin(msg = '') {
     root.innerHTML = `<div class="login"><form class="login-card" id="lf">
@@ -205,6 +245,7 @@
       <button class="tbtn new-order" id="newBtn" title="Bestellung von Hand anlegen (z. B. vom Papier-Zettel)">${I('plus')} Bestellung</button>
       <div class="search"><span class="search-ico">${I('search')}</span><input id="search" type="search" placeholder="Nummer oder Name" autocomplete="off" value="${esc(S.q || '')}" aria-label="Bestellung suchen">${searchResults()}</div>
       <span class="live ${stale ? 'off' : ''}">${stale ? 'Keine Verbindung' : 'Live'}</span>
+      <button class="tbtn ${st.notice ? 'notice-on' : ''}" id="noticeBtn" title="Hinweis für Kunden auf der Bestellseite">${I(st.notice ? 'alert' : 'info')} ${st.notice ? 'Hinweis aktiv' : 'Hinweis'}</button>
       <button class="tbtn ${st.accepting ? 'on' : 'off'}" id="accBtn" title="Neue Bestellungen annehmen">${st.accepting ? 'Offen' : 'Pausiert'}</button>
       <div class="stepper" title="Zusätzliche Wartezeit für Kunden"><button id="exMinus" aria-label="5 Minuten weniger">−</button><span>${st.extra_minutes >= 0 ? '+' : ''}${st.extra_minutes} Min.</span><button id="exPlus" aria-label="5 Minuten mehr">+</button></div>
       <button class="tbtn icon" id="themeBtn" title="Hell / Dunkel umschalten">${I('moon')}</button>
@@ -373,6 +414,7 @@
     on('#exMinus', () => act('admin_update_settings', { p_patch: { extra_minutes: Math.max(-60, S.data.settings.extra_minutes - 5) } }));
     on('#sndBtn', () => { S.sound = !S.sound; store.set('kw.sound', S.sound); if (S.sound) chime(); render(); });
     on('#setBtn', openSettings);
+    on('#noticeBtn', openNotice);
     on('#newBtn', () => openNewOrder());
     on('#tglDone', () => { S.showDone = !S.showDone; render(); });
     on('#tglUnpaid', () => { S.showUnpaid = !S.showUnpaid; render(); });
