@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Einmalig: 3D-Druckdateien für den Stand (Bambu Lab P1S + AMS, Weiß + Oliv).
 
-1) Leuchtschild „Deine Namenskugel“ (ca. 10 x 12,7 x 3 cm, im Fuß ca. 13,5 cm hoch):
+1) Leuchtschild „Deine Weihnachtskugel“ (ca. 10 x 12,7 x 3 cm, im Fuß ca. 13,5 cm hoch):
    - Front (Weiß + Oliv): weiße Fläche lässt das Licht durch, QR-Code/Text/Rand in Oliv gehen ganz durch
      (blockieren das Licht) und stehen 0,4 mm vor.
    - Gehäuse (Oliv), Deckel (Oliv), Rückwand (Weiß, reflektiert das Licht nach vorne).
@@ -311,7 +311,8 @@ def front_inhalt(schrift_b, schrift_sb):
     oliv = [platte.difference(fenster)]
 
     # Inhalt von oben nach unten
-    titel, tb = schrift_b.text('Deine Namenskugel', 5.6, 0.1)
+    TG = 4.9                                                # Titelgröße (passt mit Rand ins Fenster)
+    titel, tb = schrift_b.text('Deine Weihnachtskugel', TG, 0.1)
     modul = 2.15
     qrf, n = qr_form(SHOP, modul, 0, 0)
     qs = n * modul
@@ -319,10 +320,10 @@ def front_inhalt(schrift_b, schrift_sb):
     z2, tb2 = schrift_sb.text('bezahlt wird an der Kasse', 3.5, 0.18)
     pill_h = 7.4
     # Höhen: Titel (mit Unterlänge g ~ 0.3*Kappe), Abstände in Modulen (Ruhezone >= 2 Module)
-    unter = 5.6 * 0.32
-    block = 5.6 + unter + 2.2 * modul + qs + 2.2 * modul + 4.6 + 3.2 + pill_h
+    unter = TG * 0.32
+    block = TG + unter + 2.2 * modul + qs + 2.2 * modul + 4.6 + 3.2 + pill_h
     y = fz0 + (fz1 - fz0 + block) / 2                       # oberer Rand des Blocks
-    y -= 5.6; oliv.append(zentriert(titel, tb, cx, y))
+    y -= TG; oliv.append(zentriert(titel, tb, cx, y))
     y -= unter + 2.2 * modul + qs
     oliv.append(affinity.translate(qrf, cx - qs / 2, y))
     y -= 2.2 * modul + 4.6; oliv.append(zentriert(z1, tb1, cx, y))

@@ -1,7 +1,7 @@
 # Markt-Material (einmalig für den Weihnachtsmarkt)
 
 ## 1 · Leuchtschild mit QR-Code (`3d/`)
-Ca. 10 × 12,4 × 3 cm, mit Fuß ca. 13,5 cm hoch. Spiel 0,2 mm pro Seite, Außenkanten gefast. Weiß (Filament 1) + Oliv (Filament 2), Bambu P1S mit AMS.
+„Deine Weihnachtskugel“ · ca. 10 × 12,4 × 3 cm, mit Fuß ca. 13,5 cm hoch. Spiel 0,2 mm pro Seite, Außenkanten gefast. Weiß (Filament 1) + Oliv (Filament 2), Bambu P1S mit AMS.
 
 - **`leuchtschild-komplett.3mf`** in Bambu Studio öffnen → alle 5 Teile auf einer Platte (256 × 256), Farben schon zugeordnet.
   Falls die Farben fehlen: Teil „Front oliv“, Gehäuse, Deckel und Fuß = Oliv, Rest = Weiß.
