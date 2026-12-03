@@ -19,7 +19,7 @@ Ca. 10 × 12,4 × 3 cm, mit Fuß ca. 13,5 cm hoch. Spiel 0,2 mm pro Seite, Auße
 Tipp: Warmweiße Lichterkette, ruhig 20–40 LEDs. Vorher im Dunkeln mit dem Handy testen.
 
 ## 2 · Kassen-QR
-- `kasse-staender.stl` (Oliv) hält die Karte schräg.
+- `kasse-staender.stl` (Oliv): Karte vorne in die flache Rinne stellen und nach hinten an die Stütze lehnen (15° schräg). Die Kante vorne verdeckt nur 3,6 mm, der ganze Text bleibt sichtbar.
 - Die **Karte selbst ist nicht im Repo**, weil sie den geheimen Kassen-Code enthält. Joel hat sie als Datei bekommen.
 - Wird im Backoffice ein **neuer Kassen-Code** erzeugt, muss die Karte neu gedruckt werden:
   `python3 markt/werkzeuge/schild_3d.py <ordner-außerhalb-des-repos> <code>`

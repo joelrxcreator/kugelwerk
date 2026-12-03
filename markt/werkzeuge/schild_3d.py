@@ -374,15 +374,36 @@ def kassen_karte(code, schrift_b, schrift_sb):
     return weiss, olivk
 
 
+K_NEIGUNG = 15.0                   # Kassen-Karte steht 15° nach hinten geneigt
+
+
+def kassen_karte_lage():
+    """Lage der Karte im Ständer: (Kipp-Funktion, Punkt vorne unten an der Karte)."""
+    return (lambda m: m.rotate((-K_NEIGUNG, 0, 0))), (0.0, 10.0, 2.0)
+
+
 def kassen_staender():
-    """Keil mit Schlitz: hält die Karte leicht nach hinten geneigt (15°). Karte 2,4 mm + 0,8 mm Relief, 0,3 mm Spiel."""
-    b, t, h = 84.0, 34.0, 16.0
-    fuss = fasen_koerper(fase_rechteck(0, 0, b, t, 3), 0, 4, unten=0.6)
-    block = fasen_koerper(fase_rechteck(4, 6, b - 4, t - 6, 2), 0, h, oben=0.8)
-    sd = K_D + 0.8 + 0.6
-    schlitz = Manifold.cube((K_B + 0.8, sd, 40)).translate((-(K_B + 0.8) / 2, -sd / 2, 0))
-    schlitz = schlitz.rotate((-15, 0, 0)).translate((b / 2, t / 2, 3.0))
-    return (fuss + block) - schlitz
+    """Flacher Ständer: niedrige Kante vorne (verdeckt nur ~3,5 mm der Karte, Text bleibt frei),
+    Stütze hinten. Karte 2,4 mm + 0,8 mm Relief, 0,3 mm Spiel."""
+    b, t = 84.0, 50.0
+    kipp, (_, y0, z0) = kassen_karte_lage()
+    a = math.radians(K_NEIGUNG)
+    n = (0.0, math.cos(a), -math.sin(a))                # zeigt von der Kartenrückseite nach hinten
+    hoch_v = (0.0, math.sin(a), math.cos(a))            # entlang der Karte nach oben
+    dicke = K_D + 0.8 + 0.3
+    platte = fasen_koerper(fase_rechteck(0, 0, b, t, 3), 0, 3, unten=0.6)
+    kante = fasen_koerper(fase_rechteck(3, 4, b - 3, y0 + 4, 1.5), 0, 5.5, oben=0.6)
+    # Stütze (Finne) hinten: liegt an der Kartenrückseite an
+    finne = Manifold.cube((14, t - 6, 60)).translate((b / 2 - 7, 3, 0))
+    hinten = n[1] * y0 + n[2] * z0 + dicke              # Ebene der Kartenrückseite
+    finne = finne.trim_by_plane(n, hinten)
+    A = (y0 + dicke * n[1] + 48 * hoch_v[1], z0 + dicke * n[2] + 48 * hoch_v[2])   # oberer Anlagepunkt
+    B = (t - 4, 3.0)
+    d = (B[0] - A[0], B[1] - A[1]); l = math.hypot(*d); nn = (0.0, d[1] / l, -d[0] / l)
+    if nn[1] * (30 - A[0]) + nn[2] * (3 - A[1]) < 0: nn = (0.0, -nn[1], -nn[2])
+    finne = finne.trim_by_plane(nn, nn[1] * A[0] + nn[2] * A[1])
+    karte = kipp(Manifold.cube((K_B + 0.8, dicke, 150)).translate((-(K_B + 0.8) / 2, 0, 0))).translate((b / 2, y0, z0))
+    return (platte + kante + finne) - karte
 
 
 # ------------------------------------------------------------------ Ausgabe
