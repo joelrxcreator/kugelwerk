@@ -5,3 +5,4 @@ node_modules/
 *.otf
 *.ttf
 *.whl
+__pycache__/
