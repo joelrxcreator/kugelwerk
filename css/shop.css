@@ -86,13 +86,13 @@ main { position: relative; z-index: 1; padding-bottom: calc(120px + env(safe-are
 .name-hint.err { color: var(--danger); font-weight: 600; }
 .variants { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
 .var {
-  -webkit-appearance: none; appearance: none; border: 0; cursor: pointer; padding: 12px 4px 10px; min-height: 84px;
-  border-radius: 16px; background: var(--surface-2); box-shadow: inset 0 0 0 1.5px var(--line);
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--ink-2);
+  -webkit-appearance: none; appearance: none; border: 0; cursor: pointer; padding: 9px 3px 8px; min-height: 72px;
+  border-radius: 14px; background: var(--surface-2); box-shadow: inset 0 0 0 1.5px var(--line);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; color: var(--ink-2);
   transition: box-shadow .2s, background .2s, color .2s, transform .15s var(--ease);
 }
 .var:active { transform: scale(.95); }
-.var-ico { width: 38px; height: 38px; display: grid; place-items: center; opacity: .72; transition: opacity .2s; }
+.var-ico { width: 32px; height: 32px; display: grid; place-items: center; opacity: .72; transition: opacity .2s; }
 .var-ico svg { width: 100%; height: 100%; display: block; }
 .var-ico.bump { animation: fadein .4s var(--ease); }
 @keyframes fadein { from { opacity: .35; transform: scale(.85); } }
@@ -111,12 +111,16 @@ main { position: relative; z-index: 1; padding-bottom: calc(120px + env(safe-are
 .motif .mtf { width: 32px; height: 32px; display: block; }
 
 .add-btn {
-  width: 100%; min-height: 62px; border-radius: var(--r-lg); border: 1.5px dashed var(--line-2); background: rgb(255 255 255 / .5);
-  display: flex; align-items: center; justify-content: center; gap: 10px; cursor: pointer;
-  font-family: var(--sub); font-size: 18px; font-weight: 600; color: var(--accent); padding-top: 3px;
+  width: 100%; min-height: 64px; border-radius: var(--r-lg); border: 0; cursor: pointer; text-align: left;
+  display: flex; align-items: center; gap: 14px; padding: 10px 18px 10px 12px;
+  background: var(--beige); color: var(--accent); box-shadow: 0 6px 16px rgb(76 78 52 / .12);
+  transition: transform .15s var(--ease), box-shadow .2s;
 }
-.add-btn:active { background: var(--surface); }
-.add-btn .ico { margin-top: -3px; }
+.add-btn:active { transform: scale(.98); box-shadow: 0 2px 8px rgb(76 78 52 / .12); }
+.add-plus { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--bg); }
+.add-plus .ico { width: 22px; height: 22px; }
+.add-txt b { display: block; font-family: var(--sub); font-size: 18px; font-weight: 700; padding-top: 3px; }
+.add-txt small { display: block; font-size: 13.5px; color: var(--ink); opacity: .75; margin-top: 1px; }
 .bulk-hint { margin: 12px 4px 0; font-size: 14.5px; color: var(--ink-2); display: flex; gap: 10px; align-items: center; }
 .bulk-hint b { color: var(--accent); }
 .bulk-hint .tag { flex: none; height: 26px; padding: 2px 9px 0; border-radius: 8px; background: var(--beige); color: var(--accent); font-family: var(--sub); font-size: 12.5px; font-weight: 700; display: inline-flex; align-items: center; }
@@ -139,6 +143,7 @@ main { position: relative; z-index: 1; padding-bottom: calc(120px + env(safe-are
 
 /* Dock */
 .dock {
+  transition: transform .25s var(--ease), opacity .2s;
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
   padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
   background: rgb(255 251 243 / .88); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
@@ -316,3 +321,10 @@ canvas.confetti { position: fixed; inset: 0; pointer-events: none; z-index: 90; 
 .wait-note { margin: 7px auto 0; max-width: 420px; text-align: center; font-size: 13px; color: var(--ink-3); }
 .dock-eta { color: var(--pine); }
 .dock-eta.late { color: var(--danger); }
+
+/* Tastatur offen: untere Leiste ausblenden */
+body.kb .dock { transform: translateY(110%); opacity: 0; pointer-events: none; }
+
+/* kein Doppeltipp-/Pinch-Zoom */
+html, body, * { touch-action: pan-x pan-y; }
+.name-hint:empty { min-height: 0; margin-top: 0; }

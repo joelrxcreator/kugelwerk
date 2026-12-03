@@ -199,7 +199,7 @@
 
       <div class="section-title"><h2>Deine Kugeln</h2><span id="countLbl"></span></div>
       <div id="cards"></div>
-      <button class="add-btn" id="addBtn">${I('plus')} Noch eine Kugel</button>
+      <button class="add-btn" id="addBtn"><span class="add-plus">${I('plus')}</span><span class="add-txt"><b>Noch eine Kugel</b><small>Für Geschwister, Eltern, Oma &amp; Opa …</small></span></button>
       <div class="bulk-hint" id="bulkHint"></div>
 
       <section class="how" aria-label="So funktioniert's">
@@ -546,7 +546,7 @@
       <div class="section-title" style="margin-top:28px"><h2 style="font-size:24px">Deine Kugeln</h2><span>${eur(o.total)} · bezahlt</span></div>
       ${itemsLines(o)}
       <div class="charity-card">${I('heart')}<div><b>Danke für deine Unterstützung!</b><span>Der gesamte Gewinn wird für eine Mädchenstation in Kenia verwendet.</span></div></div>
-      ${ph === 'queue' || ph === 'print' ? `<div class="hint-box">${I('pencil')}<span>Tippfehler entdeckt? Sag kurz am Stand Bescheid – solange noch nicht gedruckt wird, korrigieren wir das gern.</span></div>` : ''}
+      ${ph === 'queue' || ph === 'print' ? `<div class="hint-box">${I('pencil')}<span>Tippfehler entdeckt? Sag kurz am Stand Bescheid – wir korrigieren das gern.</span></div>` : ''}
       <div class="hint-box">${I('info')}<span>Du kannst diese Seite einfach schließen. Wenn du sie wieder öffnest, siehst du hier den aktuellen Stand.</span></div>
       <div class="pay-actions"><button class="btn secondary" id="moreBtn">${I('plus')} Weitere Kugel bestellen</button></div>`;
   }
@@ -834,6 +834,27 @@
     setInterval(() => { if (S.view === 'order' && document.visibilityState === 'visible') { const o = S.orders.find(x => x.token === S.current); const sc = $('#statusCard'); if (o && sc) sc.innerHTML = statusCard(o, phase(o)); } }, 30000);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { refreshOrders(); loadInfo(); } });
   }
+
+  // Untere Leiste ausblenden, solange die Tastatur offen ist (iPhone schiebt fixierte Leisten sonst hin und her)
+  const isText = el => el && el.tagName === 'INPUT' && !['button', 'checkbox', 'radio'].includes(el.type) && !el.closest('.sheet');
+  let kbT;
+  document.addEventListener('focusin', e => { if (isText(e.target)) { clearTimeout(kbT); document.body.classList.add('kb'); } });
+  document.addEventListener('focusout', e => { if (isText(e.target)) kbT = setTimeout(() => { document.body.classList.remove('kb'); resetZoom(); }, 120); });
+
+  // Kein Zoomen: Doppeltipp abfangen; falls doch gezoomt wurde, nach dem Tippen zurücksetzen
+  let lastTap = 0;
+  document.addEventListener('touchend', e => {
+    const now = Date.now();
+    if (now - lastTap < 320 && !e.target.closest('input, textarea, button, a, select, [role="button"], .var, label')) e.preventDefault();
+    lastTap = now;
+  }, { passive: false });
+  document.addEventListener('dblclick', e => e.preventDefault(), { passive: false });
+  function resetZoom() {
+    if (!window.visualViewport || visualViewport.scale <= 1.01) return;
+    const m = document.querySelector('meta[name="viewport"]'); if (!m) return;
+    const c = m.content; m.content = c + ', maximum-scale=1.0'; setTimeout(() => { m.content = c; }, 300);
+  }
+  if (window.visualViewport) visualViewport.addEventListener('resize', () => { if (!document.body.classList.contains('kb')) resetZoom(); });
 
   ['gesturestart', 'gesturechange', 'gestureend'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
   document.addEventListener('contextmenu', e => { if (!e.target.closest('input, textarea')) e.preventDefault(); });
