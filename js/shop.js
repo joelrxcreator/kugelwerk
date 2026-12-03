@@ -284,7 +284,7 @@
       v = v.replace(/[^A-Za-zÀ-ÖØ-öø-ÿĀ-žẞ' .&-]/g, ''); inp.value = v;
       hint.textContent = 'Bitte nur Buchstaben – keine Zahlen oder Emojis.'; hint.className = 'name-hint err';
     } else if (mehrereNamen(v)) {
-      hint.textContent = MEHRERE_TXT; hint.className = 'name-hint err';
+      hint.textContent = mehrereTxt(v); hint.className = 'name-hint err';
     } else { hint.textContent = v.length >= MAX_NAME ? `Maximal ${MAX_NAME} Zeichen.` : ''; hint.className = 'name-hint'; }
     inp.classList.remove('invalid');
     S.draft[S.active].name = v; saveDraft(); updateDock();
@@ -293,7 +293,14 @@
   }
   // Pro Kugel nur EIN Name: „Oma & Opa“ lässt sich nicht sauber drucken (Wörter hängen nicht zusammen)
   const mehrereNamen = v => /[\s&]/.test((v || '').trim());
-  const MEHRERE_TXT = 'Bitte nur einen Namen pro Kugel – für „Oma & Opa“ einfach zwei Kugeln bestellen.';
+  const mehrereTxt = v => {
+    const w = (v || '').trim().split(/[\s&]+/).filter(Boolean);
+    if (w.length === 2) return /&/.test(v)
+      ? `Bitte nur einen Namen pro Kugel – für „${w[0]}“ und „${w[1]}“ einfach zwei Kugeln bestellen.`
+      : `Bitte nur einen Namen pro Kugel – für „${w[0]}“ und „${w[1]}“ zwei Kugeln bestellen. Doppelname? Dann mit Bindestrich: „${w[0]}-${w[1]}“.`;
+    if (w.length > 2) return 'Bitte nur einen Namen pro Kugel – für jeden Namen eine eigene Kugel bestellen.';
+    return 'Bitte nur einen Namen pro Kugel.';
+  };
   const lowerStart = v => /^[a-zà-öø-ÿā-ž]/.test((v || '').trim());
   const capFirst = v => { const t = v.trim(); return t.charAt(0).toLocaleUpperCase('de-DE') + t.slice(1); };
   function caseHint(v) {
@@ -315,7 +322,7 @@
   function addItem() {
     const cur = S.draft[S.active];
     if (cur && !cur.name.trim()) { markMissing(); return; }
-    if (cur && mehrereNamen(cur.name)) { markMissing(MEHRERE_TXT); return; }
+    if (cur && mehrereNamen(cur.name)) { markMissing(mehrereTxt(cur.name)); return; }
     const max = (S.info && S.info.max_items) || 10;
     if (S.draft.length >= max) return;
     S.draft.push({ name: '', variant: cur ? cur.variant : 'herzen' });
@@ -388,7 +395,7 @@
     const missing = S.draft.findIndex(it => !it.name.trim());
     if (missing >= 0) { if (missing !== S.active) { S.active = missing; renderCards(); } markMissing(); return; }
     const mehrere = S.draft.findIndex(it => mehrereNamen(it.name));
-    if (mehrere >= 0) { if (mehrere !== S.active) { S.active = mehrere; renderCards(); } markMissing(MEHRERE_TXT); return; }
+    if (mehrere >= 0) { if (mehrere !== S.active) { S.active = mehrere; renderCards(); } markMissing(mehrereTxt(S.draft[mehrere].name)); return; }
     const n = S.draft.length, p = priceFor(n);
     const sh = sheet(`
       <h3>Alles richtig?</h3>
