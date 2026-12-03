@@ -371,3 +371,10 @@ body { background: var(--bg); min-height: 100vh; }
 .od-laser { margin-top: 8px; }
 .dlg .acts a.btn { text-decoration: none; }
 @media (max-width: 520px) { .no-mot { margin-left: 0; } .no-mot button span { display: none; } }
+
+/* Knöpfe 3D-/Laser-Generator über „Im Druck“ */
+a.tbtn { text-decoration: none; white-space: nowrap; }
+.col-head { min-height: 34px; }
+.gen-links { margin-left: auto; display: inline-flex; gap: 8px; }
+.tbtn.gen-link { height: 34px; padding: 0 12px; font-size: 13.5px; gap: 6px; }
+.tbtn.gen-link svg { width: 15px; height: 15px; }

@@ -224,7 +224,8 @@
       </section>
 
       <section class="col">
-        <div class="col-head"><h2>Im Druck</h2><span class="count ${printing.length ? 'red' : 'muted'}">${printing.length}</span></div>
+        <div class="col-head"><h2>Im Druck</h2><span class="count ${printing.length ? 'red' : 'muted'}">${printing.length}</span>
+          <span class="gen-links"><a class="tbtn gen-link" href="generator/" target="kugelwerk-generator" title="3D-Generator öffnen – Namen selbst eintippen">${I('download')} 3D-Generator</a><a class="tbtn gen-link" href="laser/" target="kugelwerk-laser" title="Laser-Generator öffnen – Namen selbst eintippen">${I('download')} Laser</a></span></div>
         ${printersHtml(printing)}
       </section>
 
