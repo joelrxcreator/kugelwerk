@@ -4,6 +4,7 @@
 1) Leuchtschild „Deine Weihnachtskugel“ (ca. 10 x 12,7 x 3 cm, im Fuß ca. 13,5 cm hoch):
    - Front (Weiß + Oliv): weiße Fläche lässt das Licht durch, QR-Code/Text/Rand in Oliv gehen ganz durch
      (blockieren das Licht) und stehen 0,4 mm vor.
+   Unter dem QR: 1 scannen & bestellen · 2 an der Kasse bezahlen · 3 hier am Stand abholen.
    - Gehäuse (Oliv), Deckel (Oliv), Rückwand (Weiß, reflektiert das Licht nach vorne).
    Alles ohne Stützmaterial druckbar. Front + Rückwand werden von oben eingeschoben, Deckel steckt oben drauf.
    Fuß (Oliv): Gehäuse hineinstellen -> Schild steht 10° nach hinten geneigt, Stütze hinten gegen Umkippen.
@@ -22,7 +23,7 @@ from fontTools.pens.basePen import BasePen
 from fontTools.ttLib import TTFont
 from manifold3d import CrossSection, Manifold
 from shapely import affinity
-from shapely.geometry import MultiPolygon, Polygon, box
+from shapely.geometry import MultiPolygon, Point, Polygon, box
 from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 
@@ -316,21 +317,26 @@ def front_inhalt(schrift_b, schrift_sb):
     modul = 2.15
     qrf, n = qr_form(SHOP, modul, 0, 0)
     qs = n * modul
-    z1, tb1 = schrift_b.text('scannen & bestellen', 4.6, 0.15)
-    z2, tb2 = schrift_sb.text('bezahlt wird an der Kasse', 3.5, 0.18)
-    pill_h = 7.4
-    # Höhen: Titel (mit Unterlänge g ~ 0.3*Kappe), Abstände in Modulen (Ruhezone >= 2 Module)
-    unter = TG * 0.32
-    block = TG + unter + 2.2 * modul + qs + 2.2 * modul + 4.6 + 3.2 + pill_h
+    # Drei Schritte unter dem QR-Code: klar, dass NICHT online bezahlt und NICHT geliefert wird
+    SG, ZA = 4.0, 6.4                                       # Schriftgröße, Zeilenabstand
+    schritte = [schrift_b.text(t, SG, 0.1) for t in ('scannen & bestellen', 'an der Kasse bezahlen', 'hier am Stand abholen')]
+    breite = max(b for _, b in schritte) + 7.5
+    unter = TG * 0.32                                       # Unterlänge (g) im Titel
+    block = TG + unter + 2.2 * modul + qs + 2.2 * modul + SG + 2 * ZA
     y = fz0 + (fz1 - fz0 + block) / 2                       # oberer Rand des Blocks
     y -= TG; oliv.append(zentriert(titel, tb, cx, y))
     y -= unter + 2.2 * modul + qs
     oliv.append(affinity.translate(qrf, cx - qs / 2, y))
-    y -= 2.2 * modul + 4.6; oliv.append(zentriert(z1, tb1, cx, y))
-    y -= 3.2 + pill_h
-    pill = rund_rechteck(cx - tb2 / 2 - 4.5, y, cx + tb2 / 2 + 4.5, y + pill_h, pill_h / 2)
-    text2 = zentriert(z2, tb2, cx, y + (pill_h - 3.5) / 2)
-    oliv.append(pill.difference(text2))                     # Text leuchtet weiß aus der Oliv-Fläche
+    y -= 2.2 * modul + SG
+    x0 = cx - breite / 2
+    for i, (form, b) in enumerate(schritte):
+        yy = y - i * ZA
+        mx, my = x0 + 2.7, yy + SG / 2                      # Kreis mit Zahl
+        ring = Point(mx, my).buffer(2.9, quad_segs=16).difference(Point(mx, my).buffer(2.25, quad_segs=16))
+        z, zb = schrift_b.text(str(i + 1), 3.0, 0)
+        oliv.append(ring)
+        oliv.append(affinity.translate(z, mx - zb / 2, my - 1.5))
+        oliv.append(affinity.translate(form, x0 + 7.5, yy))
     # Eck-Berührungen (QR) vermeiden: Oliv minimal wachsen lassen -> saubere, geschlossene Körper
     o = unary_union(oliv).buffer(0.02, join_style=2).intersection(platte)
     w = platte.difference(o)
