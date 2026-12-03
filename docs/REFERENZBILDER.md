@@ -45,3 +45,4 @@ Hell, cremefarbener Hintergrund, weniger echt – eher für helle Werbemotive.
 | Higgsfield-Job | Inhalt |
 |---|---|
 | `8815e655-6bf9-4bc0-a73b-f43b7323196e` | GPT Image 2.6: Stand abends – Baum mit Namenskugeln + Lampe, Leuchtschild, Bestellzettel, Kassen-QR, Bambu P1S (alle Markt-Referenzen + echte Fotos) |
+| `24293b30-403a-4e3c-9932-ccbe156a4435` | Nano Banana 2.1: Stand aus Kundensicht von vorne (gleiche Referenzen). Fehler: „Mevin“ statt Devin, Text auf Kassen-Karte unleserlich |
