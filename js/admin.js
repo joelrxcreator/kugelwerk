@@ -732,6 +732,7 @@
         <div class="group">
           <div class="row"><div class="lbl"><b>Passwort ändern</b></div><button class="btn secondary small" id="chPw">Ändern</button></div>
           <div class="row"><div class="lbl"><b class="danger">Erledigte Bestellungen löschen</b><small>Abgeholte, stornierte und verfallene endgültig entfernen (z. B. nach dem Markt)</small></div><button class="btn small danger-btn" id="purge">Löschen</button></div>
+          <div class="row"><div class="lbl"><b>Abholnummern neu starten</b><small>Die nächste bezahlte Bestellung bekommt wieder #01 (z. B. nach dem Testen). Laufen noch offene Bestellungen, geht es nach deren höchster Nummer weiter.</small></div><button class="btn small secondary" id="resetNr">Bei #1 starten</button></div>
           <div class="row"><div class="lbl"><b>Abmelden</b><small>auf diesem Gerät</small></div><button class="btn secondary small" id="lo">${I('logout')}</button></div>
         </div>
       </div>`;
@@ -796,6 +797,10 @@
       if (v == null) return;
       if (v.trim().toUpperCase() !== 'LÖSCHEN') return toast('Abgebrochen – Wort stimmte nicht.', true);
       try { const n = await rpc('admin_purge', { p_session: S.session }); toast(`${n} Bestellungen gelöscht`); load(); } catch (e) { toast(errMsg(e), true); }
+    };
+    $('#resetNr', dr).onclick = async () => {
+      if (!await dialog({ title: 'Nummern neu starten?', text: 'Die nächste bezahlte Bestellung bekommt wieder eine niedrige Nummer (#01). Bestehende Bestellungen behalten ihre Nummer. Tipp: vorher „Erledigte Bestellungen löschen“.', ok: 'Neu starten' })) return;
+      try { const n = await rpc('admin_reset_numbers', { p_session: S.session }); toast(`Nächste Abholnummer: #${String(n).padStart(2, '0')}`); load(); } catch (e) { toast(errMsg(e), true); }
     };
     $('#lo', dr).onclick = () => { close(); logout(); };
   }

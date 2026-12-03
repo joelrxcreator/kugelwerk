@@ -73,7 +73,7 @@
     if (c === 'busy') return 'Gerade ist sehr viel los – bitte in einer Minute nochmal.';
     if (c.startsWith('bad_name')) return 'Bitte prüfe die Namen (nur Buchstaben, max. 16 Zeichen).';
     if (c.startsWith('bad_variant')) return 'Ein Motiv ist gerade nicht verfügbar – bitte ein anderes wählen.';
-    if (c === 'wrong_code') return 'Der Code stimmt nicht. Frag kurz an der Kasse nach.';
+    if (c === 'wrong_code') return 'Das ist nicht der richtige Code – bitte den QR-Code an der Kasse scannen.';
     if (c === 'locked') return 'Zu viele Versuche – bitte kurz am Stand melden.';
     return 'Da ist etwas schiefgelaufen. Bitte nochmal versuchen.';
   }
@@ -205,7 +205,7 @@
       <section class="how" aria-label="So funktioniert's">
         <div class="eyebrow" style="margin:0 4px 2px">So einfach geht's</div>
         <div class="how-step"><span class="n">1</span><div><b>Gestalten</b><small>Namen eingeben und Motiv wählen</small></div></div>
-        <div class="how-step"><span class="n">2</span><div><b>An der Kasse bezahlen</b><small>Bar oder Karte – dort scannst du kurz unseren Code</small></div></div>
+        <div class="how-step"><span class="n">2</span><div><b>An der Kasse bezahlen</b><small>Bestellung am Handy zeigen – dort scannst du kurz unseren Code</small></div></div>
         <div class="how-step"><span class="n">3</span><div><b>Wir drucken, du holst ab</b><small>Hier siehst du live, wann deine Kugel fertig ist</small></div></div>
       </section>
 
@@ -386,7 +386,7 @@
       <p class="sub">Bitte prüfe die Schreibweise – genau so wird gedruckt.</p>
       <div class="lines">${S.draft.map(it => `<div class="line">${motif(it.variant)}<span class="nm"><span class="scr">${esc(it.name)}</span><small>Schreibweise: ${esc(it.name)}${lowerStart(it.name) ? ' · <b class="warn-txt">beginnt klein</b>' : ''}</small></span><span class="vr">${esc(labelOf(it.variant))}</span></div>`).join('')}</div>
       <div class="total"><span>${n === 1 ? '1 Kugel' : `${n} Kugeln à ${eur(p.each)}`}</span><b class="num">${eur(p.total)}</b></div>
-      <div class="note">${I('wallet')}<span>Bezahlt wird gleich an der Kasse – bar oder mit Karte. Erst dann starten wir den Druck.</span></div>
+      <div class="note">${I('wallet')}<span>Bezahlt wird gleich an der Kasse. Erst dann starten wir den Druck.</span></div>
       <div class="note" id="etaNote" hidden></div>
       <button class="btn block" id="sendBtn">Bestellung vormerken</button>
       <button class="btn ghost block" data-close>Nochmal ändern</button>`);
@@ -502,7 +502,7 @@
         <div class="pay-amount"><span>Betrag</span><b class="num">${eur(o.total)}</b></div>
       </section>
       <div class="pay-steps">
-        <div class="pay-step"><span class="n">1</span><div><b>Bezahl an der Kasse</b><small>Bar oder mit Karte – sag einfach, dass du online bestellt hast.</small></div></div>
+        <div class="pay-step"><span class="n">1</span><div><b>Bezahl an der Kasse</b><small>Zeig dort einfach diese Seite – der Betrag steht oben.</small></div></div>
         <div class="pay-step"><span class="n">2</span><div><b>Scanne dort unseren QR-Code</b><small>Mit deiner normalen Handy-Kamera. Dann startet dein Druck.</small></div></div>
       </div>
       <div class="pay-actions">
@@ -657,6 +657,7 @@
       catch (e) { err = e; }
     }
     if (ok) { confetti(); go('order', ok.token); toast('Bezahlt! Wir starten deinen Druck.'); return true; }
+    S.payErr = err;
     if (!silent) toast(errText(err), true);
     return false;
   }
@@ -695,7 +696,7 @@
   }));
   function codeFromText(t) {
     try { const k = new URL(t).searchParams.get('k'); if (k) return k; } catch { }
-    const m = String(t).match(/\b(\d{4})\b/); return m ? m[1] : null;
+    const m = String(t).match(/^\s*(\d{4})\s*$/); return m ? m[1] : null;
   }
   async function openScanner() {
     let stream = null, raf = 0, done = false;
@@ -712,6 +713,13 @@
     if (done) { stream.getTracks().forEach(t => t.stop()); return; }
     video.srcObject = stream; await video.play().catch(() => { });
     msg.textContent = 'Suche QR-Code …';
+    let msgT;
+    const setMsg = (t, bad = false) => { msg.textContent = t; msg.classList.toggle('bad', bad); };
+    const wrong = () => {
+      if (navigator.vibrate && !msg.classList.contains('bad')) navigator.vibrate([30, 60, 30]);
+      setMsg('Nicht der richtige QR-Code – bitte den Code an der Kasse scannen.', true);
+      clearTimeout(msgT); msgT = setTimeout(() => { if (!done) setMsg('Suche QR-Code …'); }, 3000);
+    };
     const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
     let busy = false;
     const tick = async () => {
@@ -722,10 +730,11 @@
         const r = window.jsQR(cx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'attemptBoth' });
         const code = r && codeFromText(r.data);
         if (code) {
-          busy = true; msg.textContent = 'Code erkannt …'; if (navigator.vibrate) navigator.vibrate(40);
-          if (await confirmCode(code)) { sh.close(); return; }
-          busy = false; msg.textContent = 'Das war nicht unser Kassen-Code.';
-        }
+          busy = true; setMsg('Code erkannt …'); if (navigator.vibrate) navigator.vibrate(40);
+          if (await confirmCode(code, { silent: true })) { sh.close(); return; }
+          busy = false;
+          if (!S.payErr || S.payErr.code === 'wrong_code') wrong(); else setMsg(errText(S.payErr), true);
+        } else if (r && r.data) wrong();   // irgendein anderer QR-Code (Plakat, Webseite …)
       }
       raf = requestAnimationFrame(tick);
     };
