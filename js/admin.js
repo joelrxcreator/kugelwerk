@@ -36,6 +36,7 @@
     lastOk: 0,
     showDone: false,
     showUnpaid: true,
+    showLater: true,
     wake: false,
     busy: false
   };
@@ -56,6 +57,7 @@
     if (c === 'too_short') return 'Mindestens 8 Zeichen.';
     if (c === 'no_items') return 'Diese Kugeln sind nicht mehr in der Warteschlange.';
     if (c === 'slip_taken') return 'Diese Zettel-Nummer ist schon eingetragen.';
+    if (c === 'no_next_day') return 'Es gibt keinen weiteren Markttag (Einstellungen → Markttage).';
     if (c === 'bad_slip') return 'Zettel-Nummer ungültig (1–9999).';
     if (c.startsWith('bad_name')) return `Name ${c.split(':')[1] || ''} ist ungültig (nur Buchstaben, max. 16 Zeichen).`;
     return 'Fehler: ' + (e && e.message || 'unbekannt');
@@ -207,11 +209,18 @@
     S.data.orders.filter(o => o.status === 'bezahlt').forEach(o => (o.items || []).forEach(i => { if (i.status === 'wartet') out.push({ ...i, order: o }); }));
     return out;
   }
+  // heute abzuholen vs. erst am nächsten Markttag (pickup_later)
+  const waitToday = () => waiting().filter(i => !i.order.pickup_later);
+  const waitLater = () => waiting().filter(i => i.order.pickup_later);
   function autoSelect() {
     S.sel.clear(); S.userTouchedSel = false;
     const max = S.data ? S.data.settings.max_per_plate : 4;
-    waiting().slice(0, max).forEach(i => S.sel.add(i.id));
+    const t = waitToday();
+    (t.length ? t : waitLater()).slice(0, max).forEach(i => S.sel.add(i.id));
   }
+  // „So. ab 12:00“
+  const wdShort = d => new Date(d).toLocaleDateString('de-DE', { weekday: 'short', timeZone: 'Europe/Berlin' }).replace('.', '') + '.';
+  const laterLbl = o => o.pickup_from ? `${wdShort(o.pickup_from)} ab ${hhmm(o.pickup_from)}` : 'nächster Markttag';
   const plateMin = n => { const a = S.data.settings.plate_minutes || [19, 32, 45, 57]; return a[Math.min(Math.max(n, 1), a.length) - 1]; };
 
   async function logout(expired = false) {
@@ -229,7 +238,7 @@
     const unpaid = d.orders.filter(o => o.status === 'unbezahlt' || o.status === 'verfallen');
     const ready = d.orders.filter(o => o.status === 'fertig');
     const done = d.orders.filter(o => ['abgeholt', 'storniert'].includes(o.status)).sort((a, b) => new Date(b.picked_at || b.paid_at || b.created_at) - new Date(a.picked_at || a.paid_at || a.created_at));
-    const w = waiting();
+    const w = waitToday(), wl = waitLater();
     const printing = d.plates.filter(p => p.status === 'druck');
     const stale = Date.now() - S.lastOk > 15000;
     document.title = (w.length ? `(${w.length}) ` : '') + 'Backoffice · Namenskugeln';
@@ -240,7 +249,7 @@
       <div class="title"><img class="bar-logo" src="img/mbg-logo.svg" alt="MBG Lohmar"><span>Namenskugeln <small>Backoffice</small></span></div>
       <div class="stat"><small>Heute</small><b>${d.stats.today_items} Kugeln · ${eur(d.stats.today_revenue)}</b></div>
       <div class="stat"><small>Neue Wartezeit</small><b>ca. ${d.wait_minutes} Min.</b></div>
-      ${d.closing ? `<div class="stat"><small>Bestellschluss</small><b class="${new Date(Date.now() + d.wait_minutes * 60000) > new Date(d.closing) ? 'danger' : ''}">${new Date(Date.now() + d.wait_minutes * 60000) > new Date(d.closing) ? 'ausgebucht' : 'bis ' + hhmm(d.closing) + ' Uhr'}</b></div>` : ''}
+      ${d.closing ? `<div class="stat"><small>Heute (bis ${hhmm(d.closing)} Uhr)</small><b class="${d.today_full ? 'danger' : ''}">${d.today_full ? (d.next_day ? 'voll – Neue für ' + wdShort(d.next_open) : 'ausgebucht') : 'noch frei'}</b></div>` : ''}
       <div class="spacer"></div>
       <button class="tbtn new-order" id="newBtn" title="Bestellung von Hand anlegen (z. B. vom Papier-Zettel)">${I('plus')} Bestellung</button>
       <div class="search"><span class="search-ico">${I('search')}</span><input id="search" type="search" placeholder="Nummer oder Name" autocomplete="off" value="${esc(S.q || '')}" aria-label="Bestellung suchen">${searchResults()}</div>
@@ -257,7 +266,7 @@
     <main class="board">
       <section class="col">
         <div class="col-head"><h2>Warteschlange</h2><span class="count ${w.length ? 'red' : 'muted'}">${w.length}</span></div>
-        ${w.length ? plannerHtml(printing) : ''}
+        ${w.length || wl.length ? plannerHtml(printing) : ''}
         ${queueHtml()}
         ${unpaid.length ? `
           <button class="sub-head ${S.showUnpaid ? 'open' : ''}" id="tglUnpaid">${I('chevronRight')} Nicht bezahlt / abgelaufen (${unpaid.length})</button>
@@ -322,11 +331,17 @@
   }
 
   function queueHtml() {
-    const orders = S.data.orders.filter(o => o.status === 'bezahlt' && (o.items || []).some(i => i.status === 'wartet'));
-    if (!orders.length) return `<div class="empty">Keine wartenden Kugeln. Neue Bestellungen erscheinen hier automatisch – mit Ton.</div>`;
-    return orders.map(o => `<article class="ocard ${S.fresh.has(o.id) ? 'new' : ''}">
+    const all = S.data.orders.filter(o => o.status === 'bezahlt' && (o.items || []).some(i => i.status === 'wartet'));
+    const today = all.filter(o => !o.pickup_later), later = all.filter(o => o.pickup_later);
+    const nLater = later.reduce((a, o) => a + o.items.filter(i => i.status === 'wartet').length, 0);
+    return (today.length ? today.map(queueCard).join('') : `<div class="empty">Keine wartenden Kugeln${later.length ? ' für heute' : ''}. Neue Bestellungen erscheinen hier automatisch – mit Ton.</div>`)
+      + (later.length ? `<button class="sub-head later-head ${S.showLater ? 'open' : ''}" id="tglLater">${I('chevronRight')} Abholung ${esc(laterLbl(later[0]))} (${nLater} ${nLater === 1 ? 'Kugel' : 'Kugeln'})</button>
+        ${S.showLater ? `<p class="later-hint">Zählen nicht zur heutigen Wartezeit. Drucken, wenn Zeit ist – spätestens am Abholtag rücken sie automatisch nach vorne.</p>` + later.map(queueCard).join('') : ''}` : '');
+  }
+  function queueCard(o) {
+    return `<article class="ocard ${S.fresh.has(o.id) ? 'new' : ''} ${o.pickup_later ? 'later' : ''}">
       <div class="ohead"><span class="ono">${ono(o)}</span>
-        <div class="ometa"><b>bezahlt ${hhmm(o.paid_at)}</b> · ${o.item_count} ${o.item_count === 1 ? 'Kugel' : 'Kugeln'} · ${eur(o.total)}<br>Kunde sieht: fertig ca. ${hhmm(o.eta)}${o.paid_by === 'backoffice' ? ' · manuell angelegt/bezahlt' : o.paid_by === 'zettel' ? ' · Papier-Zettel' : ''}</div>
+        <div class="ometa"><b>bezahlt ${hhmm(o.paid_at)}</b> · ${o.item_count} ${o.item_count === 1 ? 'Kugel' : 'Kugeln'} · ${eur(o.total)}<br>${o.pickup_later ? `<span class="stchip st-later">Abholung ${esc(laterLbl(o))}</span>` : `Kunde sieht: fertig ca. ${hhmm(o.eta)}`}${o.paid_by === 'backoffice' ? ' · manuell angelegt/bezahlt' : o.paid_by === 'zettel' ? ' · Papier-Zettel' : ''}</div>
         <button class="btn secondary small" data-open="${o.id}" title="Alle Möglichkeiten zu dieser Bestellung">Details</button>
       </div>
       <div class="items">${o.items.map(i => i.status === 'wartet' ? `
@@ -339,7 +354,7 @@
           <button class="mini-btn" data-edit="${i.id}" title="Name korrigieren">${I('pencil')}</button>
         </div>` : `
         <div class="irow static"><span class="chk" style="opacity:.3"></span>${motifIco(i.variant)}<span class="nm" style="opacity:.5">${esc(i.name)}</span><span class="st">${i.status === 'druck' ? 'im Druck' : 'fertig'}</span></div>`).join('')}
-      </div></article>`).join('');
+      </div></article>`;
   }
 
   function printersHtml(printing) {
@@ -387,7 +402,7 @@
   function readyHtml(o) {
     return `<article class="ocard"><div class="rcard">
       <span class="ono">${ono(o)}</span>
-      <div class="names"><b>${esc((o.items || []).map(i => i.name).join(', '))}</b><small><span class="stchip st-fertig">abholbereit</span> seit ${hhmm(o.ready_at)} · ${eur(o.total)} · ${o.slip ? 'Abholschein ' + ono(o) + ' zeigen lassen' : 'Handy-Bestellseite zeigen lassen'}</small></div>
+      <div class="names"><b>${esc((o.items || []).map(i => i.name).join(', '))}</b><small><span class="stchip st-fertig">abholbereit</span>${o.pickup_later ? ` <span class="stchip st-later">holt ${esc(laterLbl(o))} ab</span>` : ''} seit ${hhmm(o.ready_at)} · ${eur(o.total)} · ${o.slip ? 'Abholschein ' + ono(o) + ' zeigen lassen' : 'Handy-Bestellseite zeigen lassen'}</small></div>
       <div class="ractions"><button class="btn secondary small" data-open="${o.id}">Details</button>
       <button class="btn pine small" data-pick="${o.id}">${I('check')} Als abgeholt markieren</button></div>
     </div></article>`;
@@ -417,6 +432,7 @@
     on('#noticeBtn', openNotice);
     on('#newBtn', () => openNewOrder());
     on('#tglDone', () => { S.showDone = !S.showDone; render(); });
+    on('#tglLater', () => { S.showLater = !S.showLater; render(); });
     on('#tglUnpaid', () => { S.showUnpaid = !S.showUnpaid; render(); });
     on('[data-sel]', el => {
       const id = el.dataset.sel;
@@ -501,6 +517,8 @@
           <div><small>${o.status === 'fertig' || o.status === 'abgeholt' ? 'Fertig' : 'Kunde sieht'}</small><b>${o.ready_at ? hhmm(o.ready_at) : o.eta ? 'ca. ' + hhmm(o.eta) : '–'}</b></div>
           <div><small>Abgeholt</small><b>${o.picked_at ? hhmm(o.picked_at) : '–'}</b></div>
         </div>
+        ${['unbezahlt', 'bezahlt', 'fertig'].includes(o.status) && (o.pickup_later || hasLaterDay()) ? `<div class="od-pickup">${I('gift')}<span>${o.pickup_later ? `Abholung <b>${esc(laterLbl(o))}</b>` : 'Abholung <b>heute</b>'}</span>
+          <button class="btn secondary small" id="odPickup">${o.pickup_later ? 'Doch heute abholen' : 'Auf ' + esc(nextLbl()) + ' verschieben'}</button></div>` : ''}
         <div class="group-title">Kugeln</div>
         <div class="group">${(o.items || []).map(i => `<div class="row">${motifIco(i.variant)}<div class="lbl"><b class="od-name">${esc(i.name)}</b><small>${esc(label(i.variant))} · ${ist(i)}</small></div>
           <button class="mini-btn" data-copy="${esc(i.name)}" title="Name kopieren">${I('copy')}</button>
@@ -517,6 +535,8 @@
     dr.onkeydown = e => { if (e.key === 'Escape') close(); };
     dr.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); toast(`„${b.dataset.copy}“ kopiert`); } catch { toast('Kopieren nicht möglich', true); } });
     dr.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { close(); editItem(b.dataset.edit); });
+    const pu = $('#odPickup', dr);
+    if (pu) pu.onclick = async () => { close(); await act('admin_set_pickup', { p_order: o.id, p_next: !o.pickup_later }, o.pickup_later ? `${ono(o)}: Abholung heute` : `${ono(o)}: Abholung ${nextLbl()}`); };
     dr.querySelectorAll('[data-act]').forEach(b => b.onclick = async () => {
       const [t, a, , q] = A[+b.dataset.act];
       if (q && !await dialog({ title: t + '?', text: q, ok: t, danger: a === 'storniert' })) return;
@@ -527,6 +547,19 @@
         toast(`${ono(o)}: ${t}`, false, undoable && prev !== 'unbezahlt' && prev !== 'verfallen' ? () => act('admin_set_order_status', { p_order: o.id, p_status: undoable }, 'Rückgängig gemacht') : null);
       }
     });
+  }
+
+  // gibt es nach heute noch einen Markttag?
+  function laterDays() {
+    const td = S.data.today || new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+    return Object.keys(S.data.settings.closing || {}).filter(k => k > td).sort();
+  }
+  const hasLaterDay = () => laterDays().length > 0;
+  function nextLbl() {
+    if (S.data.next_open) return laterLbl({ pickup_from: S.data.next_open });
+    const d = laterDays()[0]; if (!d) return 'morgen';
+    const op = (S.data.settings.opening || {})[d];
+    return `${wdShort(d + 'T12:00:00')}${op ? ' ab ' + op : ''}`;
   }
 
   async function editItem(itemId) {
@@ -542,7 +575,7 @@
     const st = S.data.settings;
     const vars = (st.variants || []).filter(v => v.active);
     const lastSlip = Math.max(0, ...S.data.orders.map(o => o.slip || 0), (S.data.next_slip || 1) - 1);
-    const F = { paper: store.get('kw.newPaper', true), rows: [{ name: '', variant: vars[0] ? vars[0].key : 'herzen' }] };
+    const F = { next: false, paper: store.get('kw.newPaper', true), rows: [{ name: '', variant: vars[0] ? vars[0].key : 'herzen' }] };
     const scrim = document.createElement('div'); scrim.className = 'modal-scrim';
     const dr = document.createElement('aside'); dr.className = 'drawer'; dr.setAttribute('role', 'dialog');
     document.body.append(scrim, dr);
@@ -566,6 +599,11 @@
               <span class="z-pre">Z</span><input type="number" id="noSlip" min="1" max="9999" inputmode="numeric" placeholder="17" value="${esc(F.slip || '')}"></div>`
             : `<div class="row"><div class="lbl"><small>Die Bestellung bekommt automatisch die nächste #-Nummer – wie bei einer App-Bestellung.</small></div></div>`}
           </div>
+          ${S.data.next_day ? `<div class="group-title">Abholung</div>
+          <div class="group"><div class="row"><div class="seg" role="radiogroup" aria-label="Abholung" style="flex:1">
+              <button role="radio" aria-checked="${!F.next}" data-next="0">Heute</button>
+              <button role="radio" aria-checked="${F.next}" data-next="1">${esc(nextLbl())}</button></div></div>
+            ${S.data.today_full ? `<div class="row"><div class="lbl"><small>Heute ist voll – die Bestellung wird automatisch für ${esc(nextLbl())} eingeplant.</small></div></div>` : ''}</div>` : ''}
           <div class="group-title">Kugeln</div>
           <div class="group no-rows">${F.rows.map(rowHtml).join('')}
             <div class="row"><button class="btn secondary small" id="noAdd" ${n >= 40 ? 'disabled' : ''}>${I('plus')} Weitere Kugel</button></div></div>
@@ -583,6 +621,7 @@
     function bindForm() {
       scrim.onclick = close; $('[data-x]', dr).onclick = close;
       dr.onkeydown = e => { if (e.key === 'Escape') close(); };
+      dr.querySelectorAll('[data-next]').forEach(b => b.onclick = () => { F.next = b.dataset.next === '1'; draw(); });
       dr.querySelectorAll('[data-paper]').forEach(b => b.onclick = () => { F.paper = b.dataset.paper === '1'; store.set('kw.newPaper', F.paper); draw(); if (F.paper) $('#noSlip', dr).focus(); });
       const sl = $('#noSlip', dr); if (sl) sl.oninput = () => { F.slip = sl.value; };
       dr.querySelectorAll('[data-name]').forEach(inp => {
@@ -610,7 +649,9 @@
       }
       const b = $('#noSave', dr); b.disabled = true; b.innerHTML = '<span class="spin"></span>';
       try {
-        const r = await rpc('admin_create_order', { p_session: S.session, p_items: rows, p_slip: slip });
+        const args = { p_session: S.session, p_items: rows, p_slip: slip };
+        if (F.next) args.p_next = true;
+        const r = await rpc('admin_create_order', args);
         close();
         await load();
         const o = S.data.orders.find(x => x.id === r.id) || { slip: r.slip, number: r.number };
@@ -717,10 +758,11 @@
           <div class="row"><div class="lbl"><b>Max. Kugeln pro Bestellung</b></div><input type="number" min="1" max="40" id="sMaxItems" value="${st.max_items}"><span class="unit"></span></div>
           <div class="row"><div class="lbl"><b>Reservierung ohne Bezahlung</b><small>Danach verfällt die Bestellung</small></div><input type="number" min="5" max="240" id="sTtl" value="${st.unpaid_ttl_min}"><span class="unit">Min.</span></div>
         </div>
-        <div class="group-title">Markttage & Bestellschluss</div>
+        <div class="group-title">Markttage (Öffnungszeiten)</div>
         <div class="group">
-          ${closingRows(st.closing || {})}
-          <div class="row"><div class="lbl"><small>Keine neuen Bestellungen, die erst nach Marktende fertig würden. Uhrzeit leer lassen = kein Bestellschluss an dem Tag.</small></div><button class="btn secondary small" id="addDay">+ Tag</button></div>
+          ${closingRows(st.closing || {}, st.opening || {})}
+          <div class="row"><div class="lbl"><small>„bis“ = Marktende: Bestellungen für heute nur, wenn sie bis dahin fertig sind. „ab“ = Marktbeginn (für „Abholung ab …“).</small></div><button class="btn secondary small" id="addDay">+ Tag</button></div>
+          <div class="row"><div class="lbl"><b>Abholung am nächsten Markttag</b><small>Am Samstag können Kunden „morgen abholen“ wählen. Ist heute voll, werden neue Bestellungen automatisch für morgen eingeplant.</small></div><button class="switch" role="switch" aria-checked="${st.next_day !== false}" id="sNextDay" aria-label="Abholung am nächsten Markttag"></button></div>
         </div>
 
         <div class="group-title">Motive</div>
@@ -763,7 +805,9 @@
     });
     const bindClosing = () => dr.querySelectorAll('[data-cdel]').forEach(b => b.onclick = () => b.closest('.closing-row').remove());
     bindClosing();
-    $('#addDay', dr).onclick = () => { const last = [...dr.querySelectorAll('.closing-row')].pop(); last.insertAdjacentHTML('afterend', closingRows({ '': '' }).replace('value=""', 'value=""')); bindClosing(); };
+    $('#addDay', dr).onclick = () => { const last = [...dr.querySelectorAll('.closing-row')].pop(); last.insertAdjacentHTML('afterend', closingRows({ '': '' }, {})); bindClosing(); };
+    let nextDay = st.next_day !== false;
+    $('#sNextDay', dr).onclick = e => { nextDay = !nextDay; e.currentTarget.setAttribute('aria-checked', nextDay); };
     $('#saveSet', dr).onclick = async () => {
       const num = (id, d) => { const v = parseFloat($(id, dr).value); return isFinite(v) ? v : d; };
       const patch = {
@@ -777,6 +821,8 @@
         max_items: Math.round(Math.min(40, Math.max(1, num('#sMaxItems', st.max_items)))),
         unpaid_ttl_min: Math.round(Math.min(240, Math.max(5, num('#sTtl', st.unpaid_ttl_min)))),
         closing: readClosing(dr),
+        opening: readClosing(dr, '[data-otime]'),
+        next_day: nextDay,
         variants: vars
       };
       // Druckzeiten-Liste an "max pro Platte" anpassen
@@ -807,15 +853,15 @@
 
   // ---------- Start ----------
   let timer;
-  function closingRows(c) {
-    const days = Object.keys(c).sort();
+  function closingRows(c, op = {}) {
+    const days = [...new Set([...Object.keys(c), ...Object.keys(op)])].sort();
     if (!days.length) days.push('');
-    return days.map(d => `<div class="row closing-row"><div class="lbl"><b>Markttag</b></div><input type="date" class="wide" data-cday value="${esc(d)}"><input type="time" data-ctime value="${esc(c[d] || '')}"><button class="mini-btn" data-cdel title="Tag entfernen">${I('x')}</button></div>`).join('');
+    return days.map(d => `<div class="row closing-row"><input type="date" class="wide" data-cday value="${esc(d)}" aria-label="Markttag"><span class="unit">ab</span><input type="time" data-otime value="${esc(op[d] || '')}" aria-label="Marktbeginn"><span class="unit">bis</span><input type="time" data-ctime value="${esc(c[d] || '')}" aria-label="Marktende"><button class="mini-btn" data-cdel title="Tag entfernen">${I('x')}</button></div>`).join('');
   }
-  function readClosing(dr) {
+  function readClosing(dr, sel = '[data-ctime]') {
     const out = {};
     dr.querySelectorAll('.closing-row').forEach(r => {
-      const d = r.querySelector('[data-cday]').value, t = r.querySelector('[data-ctime]').value;
+      const d = r.querySelector('[data-cday]').value, t = r.querySelector(sel).value;
       if (/^\d{4}-\d{2}-\d{2}$/.test(d) && /^\d{1,2}:\d{2}$/.test(t)) out[d] = t;
     });
     return out;

@@ -10,6 +10,16 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const eur = n => (Math.round(n * 100) / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
   const hhmm = d => new Date(d).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' });
+  const berlinDay = d => new Date(d).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+  const weekday = d => new Date(d).toLocaleDateString('de-DE', { weekday: 'long', timeZone: 'Europe/Berlin' });
+  // „morgen (Sonntag) ab 12:00 Uhr“ bzw. „Sonntag ab 12:00 Uhr“
+  const laterTxt = (ts, { short = false } = {}) => {
+    if (!ts) return 'am nächsten Markttag';
+    const tomorrow = berlinDay(ts) === berlinDay(Date.now() + 864e5);
+    const wd = weekday(ts);
+    if (short) return `${tomorrow ? 'morgen' : wd} ab ${hhmm(ts)}`;
+    return tomorrow ? `morgen (${wd}) ab ${hhmm(ts)} Uhr` : `${wd} ab ${hhmm(ts)} Uhr`;
+  };
   const minsUntil = d => Math.max(0, Math.round((new Date(d) - Date.now()) / 60000));
   const nr = n => '#' + String(n).padStart(2, '0');
   const NAME_OK = /^[A-Za-zÀ-ÖØ-öø-ÿĀ-žẞ' .&-]*$/;
@@ -50,6 +60,7 @@
   const saveTokens = () => store.set('kw.orders', S.tokens);
   const labelOf = key => (S.variants.find(v => v.key === key) || VARIANT_FALLBACK.find(v => v.key === key) || { label: key }).label;
   const canOrder = () => !S.info || (S.info.accepting && !S.info.sold_out);
+  const onlyLater = () => !!(S.info && S.info.today_full && S.info.next_day);   // heute voll -> nur noch Abholung am nächsten Markttag
   const revivable = o => o.status === 'verfallen' && Date.now() - new Date(o.created_at) < REVIVE_MS;
 
   function priceFor(n) {
@@ -99,6 +110,7 @@
     } else if (S.info && S.view === 'shop') {
       el.innerHTML = !S.info.accepting ? `<span class="chip">Pause</span>`
         : S.info.sold_out ? `<span class="chip">Heute ausgebucht</span>`
+        : onlyLater() ? `<span class="chip">Abholung ${esc(laterTxt(S.info.next_open, { short: true }))}</span>`
         : `<span class="chip live">ca. ${S.info.wait_minutes} Min.</span>`;
     } else el.innerHTML = '';
   }
@@ -122,27 +134,36 @@
     const el = $('#waitCard'); if (!el) return;
     const i = S.info;
     if (!i || !canOrder()) { el.innerHTML = ''; return; }
+    if (onlyLater()) {
+      el.innerHTML = `<div class="wait-card later">
+          <div class="wc-main"><small><span class="live-dot"></span>Heute ausgebucht</small><b>Abholung ${laterTxt(i.next_open, { short: true }).startsWith('morgen') ? 'morgen' : esc(weekday(i.next_open))}</b></div>
+          <div class="wc-eta"><small>${esc(weekday(i.next_open))}</small><b class="num">ab ${hhmm(i.next_open)}</b></div>
+        </div>
+        <p class="wait-note">Wegen vieler Bestellungen schaffen wir heute bis Marktende keine weiteren Kugeln. Du kannst trotzdem jetzt bestellen und bezahlen – deine Kugel liegt ${esc(laterTxt(i.next_open))} am Stand für dich bereit.</p>`;
+      return;
+    }
     const eta = i.eta || new Date(Date.now() + i.wait_minutes * 60000).toISOString();
     el.innerHTML = `<div class="wait-card">
         <div class="wc-main"><small><span class="live-dot"></span>Aktuelle Wartezeit</small><b class="num">ca. ${i.wait_minutes} Min.</b></div>
         <div class="wc-eta"><small>Abholbereit</small><b class="num">gegen ${hhmm(eta)}</b></div>
       </div>
-      <p class="wait-note">Live – zählt ab dem Bezahlen. Bei mehreren Kugeln siehst du unten die genaue Zeit.</p>`;
+      <p class="wait-note">Live – zählt ab dem Bezahlen. Bei mehreren Kugeln siehst du unten die genaue Zeit.${i.next_day ? ` Keine Zeit zu warten? Du kannst deine Kugel auch ${esc(laterTxt(i.next_open))} abholen – das wählst du gleich beim Bestellen.` : ''}</p>`;
   }
   let etaT, etaSeq = 0;
   let dockEtaKey = '';
   function updateDockEta(force = false) {
     const el = $('#dockEta'); if (!el) return;
     const n = S.draft.length, i = S.info;
-    const key = n + '|' + (i ? i.eta + i.accepting + i.sold_out : '');
+    const key = n + '|' + (i ? i.eta + i.accepting + i.sold_out + i.today_full + i.next_day : '');
     if (!force && key === dockEtaKey) return;
     dockEtaKey = key;
     if (!i || !canOrder()) { el.textContent = ''; el.className = 'dock-eta'; return; }
     const show = e => {
-      if (e.too_late) { el.textContent = ' · heute nicht mehr machbar'; el.className = 'dock-eta late'; }
+      if (e.too_late && i.next_day) { el.textContent = ` · Abholung ${laterTxt(i.next_open, { short: true })}`; el.className = 'dock-eta'; }
+      else if (e.too_late) { el.textContent = ' · heute nicht mehr machbar'; el.className = 'dock-eta late'; }
       else { el.textContent = ` · fertig ca. ${hhmm(e.eta)} Uhr`; el.className = 'dock-eta'; }
     };
-    if (n === 1 && i.eta) return show({ eta: i.eta, too_late: i.sold_out });
+    if (n === 1 && i.eta) return show({ eta: i.eta, too_late: !!i.today_full });
     if (etaCache[n]) show(etaCache[n]);
     clearTimeout(etaT);
     const seq = ++etaSeq;
@@ -404,12 +425,30 @@
       <div class="total"><span>${n === 1 ? '1 Kugel' : `${n} Kugeln à ${eur(p.each)}`}</span><b class="num">${eur(p.total)}</b></div>
       <div class="note">${I('wallet')}<span>Bezahlt wird gleich an der Kasse. Erst dann starten wir den Druck.</span></div>
       <div class="note" id="etaNote" hidden></div>
+      <div id="pickBox"></div>
       <button class="btn block" id="sendBtn">Bestellung vormerken</button>
       <button class="btn ghost block" data-close>Nochmal ändern</button>`);
     const btn = $('#sendBtn', sh.el);
+    let pickNext = onlyLater();
     // voraussichtliche Abholzeit für genau diese Menge
     rpc('estimate', { p_count: n }).then(e => {
       const el = $('#etaNote', sh.el); if (!el) return;
+      if (e.next_day) {
+        // Samstag: heute (wenn es noch passt) oder am nächsten Markttag abholen
+        pickNext = !!e.too_late;
+        const box = $('#pickBox', sh.el);
+        box.innerHTML = `<div class="eyebrow" style="margin:0 2px 8px">Wann holst du ab?</div>
+          <div class="pick" role="radiogroup" aria-label="Abholung">
+            <button class="pick-opt" role="radio" data-next="0" ${e.too_late ? 'disabled' : ''}>${I('clock')}<span><b>Heute</b><small>${e.too_late ? 'heute leider ausgebucht' : `fertig ca. ${hhmm(e.eta)} Uhr`}</small></span></button>
+            <button class="pick-opt" role="radio" data-next="1">${I('gift')}<span><b>${laterTxt(e.next_open, { short: true }).startsWith('morgen') ? 'Morgen' : esc(weekday(e.next_open))}</b><small>${esc(weekday(e.next_open))} ab ${hhmm(e.next_open)} Uhr</small></span></button>
+          </div>
+          ${e.too_late ? `<p class="pick-note">Wegen vieler Bestellungen wird es heute bis Marktende nicht mehr fertig – du kannst deine ${n === 1 ? 'Kugel' : 'Kugeln'} aber ${esc(laterTxt(e.next_open))} abholen.</p>`
+            : `<p class="pick-note">Keine Zeit zu warten? Wähle „${laterTxt(e.next_open, { short: true }).startsWith('morgen') ? 'Morgen' : esc(weekday(e.next_open))}“ – wir drucken in Ruhe und du holst sie dann ab.</p>`}`;
+        const sync = () => box.querySelectorAll('.pick-opt').forEach(b => b.setAttribute('aria-checked', String(b.dataset.next === (pickNext ? '1' : '0'))));
+        box.querySelectorAll('.pick-opt').forEach(b => b.onclick = () => { if (b.disabled) return; pickNext = b.dataset.next === '1'; sync(); });
+        sync();
+        return;
+      }
       el.hidden = false;
       if (e.too_late) { el.innerHTML = `${I('alert')}<span><b>Heute nicht mehr machbar:</b> ${n} ${n === 1 ? 'Kugel wird' : 'Kugeln werden'} vor Marktende nicht mehr fertig.${n > 1 ? ' Versuch es mit weniger Kugeln.' : ''}</span>`; btn.disabled = true; }
       else el.innerHTML = `${I('clock')}<span>Voraussichtlich abholbereit gegen <b>${hhmm(e.eta)} Uhr</b> (nach dem Bezahlen).</span>`;
@@ -418,7 +457,9 @@
       if (S.busy) return; S.busy = true;
       btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Wird vorgemerkt …';
       try {
-        const res = await rpc('create_order', { p_items: S.draft.map(it => ({ name: it.name, variant: it.variant })) });
+        const args = { p_items: S.draft.map(it => ({ name: it.name, variant: it.variant })) };
+        if (pickNext) args.p_next = true;
+        const res = await rpc('create_order', args);
         S.tokens.unshift({ t: res.token, at: Date.now() }); saveTokens();
         S.orders.unshift({ ...res.order, token: res.token });
         S.draft = [{ name: '', variant: 'herzen' }]; S.active = 0; saveDraft();
@@ -478,7 +519,7 @@
         const r = await rpc('lookup_order', { p_code: raw });
         if (!r) { out.innerHTML = '<p class="sub">Unter dieser Nummer gibt es (noch) keine bezahlte Bestellung.</p>'; return; }
         const label = r.slip ? 'Z' + r.slip : nr(r.number);
-        const map = { bezahlt: r.eta ? `In Arbeit – fertig ca. ${hhmm(r.eta)} Uhr` : 'In Arbeit', fertig: 'Abholbereit! Komm gern vorbei.', abgeholt: 'Schon abgeholt.' };
+        const map = { bezahlt: r.pickup_later ? `Eingeplant – Abholung ${laterTxt(r.pickup_from)}` : r.eta ? `In Arbeit – fertig ca. ${hhmm(r.eta)} Uhr` : 'In Arbeit', fertig: 'Abholbereit! Komm gern vorbei.', abgeholt: 'Schon abgeholt.' };
         out.innerHTML = `<div class="tile"><small>Bestellung ${esc(label)} · ${r.item_count} ${r.item_count === 1 ? 'Kugel' : 'Kugeln'}</small><b class="sm">${esc(map[r.status] || r.status)}</b></div>`;
       } catch (e) { out.innerHTML = `<p class="sub">${esc(errText(e))}</p>`; }
     };
@@ -504,7 +545,8 @@
   function statusShort(o) {
     if (o.status === 'unbezahlt') return 'Noch nicht bezahlt';
     if (o.status === 'verfallen') return 'Reservierung abgelaufen';
-    if (o.status === 'fertig') return 'Abholbereit';
+    if (o.status === 'fertig') return o.pickup_later ? 'Schon fertig – abholbereit' : 'Abholbereit';
+    if (o.status === 'bezahlt' && o.pickup_later) return `Abholung ${laterTxt(o.pickup_from)}`;
     if (o.status === 'abgeholt') return 'Abgeholt';
     if (o.items.some(i => i.status === 'druck')) return 'Wird gerade gedruckt';
     return o.eta ? `In der Warteschlange · ca. ${hhmm(o.eta)} Uhr` : 'In der Warteschlange';
@@ -545,6 +587,7 @@
         <button class="btn" id="scanBtn">${I('scan')} QR-Code hier scannen</button>
         <button class="btn secondary" id="codeBtn">${I('keypad')} Code eintippen</button>
       </div>
+      ${o.pickup_later ? `<div class="later-box">${I('gift')}<span><b>Abholung ${esc(laterTxt(o.pickup_from))}</b>Wir drucken deine ${o.items.length === 1 ? 'Kugel' : 'Kugeln'} bis dahin – du holst sie einfach am Stand ab.</span></div>` : ''}
       <div class="pay-meta">${I('clock')} Für dich reserviert – noch ${minsUntil(o.expires_at)} Min.</div>
       <div class="section-title" style="margin-top:28px"><h2 style="font-size:24px">Deine Bestellung</h2><button class="btn ghost small" id="editBtn" style="margin-right:-12px">Ändern</button></div>
       ${itemsLines(o)}`;
@@ -568,7 +611,9 @@
   function statusView(o, ph) {
     const steps = [['Bezahlt', 1], ['Warte­schlange', 2], ['Im Druck', 3], ['Abholbereit', 4]];
     const cur = { queue: 2, print: 3, ready: 4, done: 5 }[ph];
-    const lead = { queue: 'Zeig diese Seite bei der Abholung.', print: 'Zeig diese Seite bei der Abholung.', ready: 'Komm vorbei und zeig diese Seite am Stand.', done: 'Danke & frohe Weihnachten!' }[ph];
+    const later = o.pickup_later && ph !== 'done';
+    const lead = later ? `Abholung ${esc(laterTxt(o.pickup_from))} – zeig dann diese Seite am Stand.`
+      : { queue: 'Zeig diese Seite bei der Abholung.', print: 'Zeig diese Seite bei der Abholung.', ready: 'Komm vorbei und zeig diese Seite am Stand.', done: 'Danke & frohe Weihnachten!' }[ph];
     return `<div class="ticket">
         <div class="ticket-top">
           <div class="eyebrow">Deine Abholnummer</div>
@@ -579,6 +624,7 @@
         <div class="ticket-bottom"><div class="steps">${steps.map(([l, k]) => `<div class="step ${k < cur ? 'done' : k === cur ? 'now' : ''}"><span class="dot">${k < cur ? I('check') : ''}</span><span>${l}</span></div>`).join('')}</div></div>
       </div>
       <div class="status-card" id="statusCard">${statusCard(o, ph)}</div>
+      ${later ? `<div class="later-box">${I('info')}<span><b>Wichtig für ${esc(weekday(o.pickup_from))}</b>Merk dir deine Abholnummer <b class="num">${o.number ? nr(o.number) : ''}</b> – oder öffne einfach wieder diese Seite (gleiches Handy, gleicher Browser).</span></div>` : ''}
       <div class="section-title" style="margin-top:28px"><h2 style="font-size:24px">Deine Kugeln</h2><span>${eur(o.total)} · bezahlt</span></div>
       ${itemsLines(o)}
       <div class="charity-card">${I('heart')}<div><b>Danke für deine Unterstützung!</b><span>Der gesamte Gewinn wird für eine Mädchenstation in Kenia verwendet.</span></div></div>
@@ -593,6 +639,16 @@
       return `<div class="eta-row"><div class="tile"><small>Abholung ca.</small><b>${o.eta ? hhmm(o.eta) + ' Uhr' : '–'}</b></div>
         <div class="tile"><small>Noch etwa</small><b>${m != null ? (m <= 1 ? 'gleich' : m + ' Min.') : '–'}</b></div></div>`;
     };
+    const laterTiles = () => `<div class="eta-row"><div class="tile"><small>Abholung</small><b class="sm">${esc(weekday(o.pickup_from))}</b></div>
+        <div class="tile"><small>Ab</small><b>${hhmm(o.pickup_from)} Uhr</b></div></div>`;
+    if (o.pickup_later) {
+      if (ph === 'queue') return `<div class="status-head"><div class="art">${queueArt()}</div><div>
+          <h2>Für ${esc(laterTxt(o.pickup_from, { short: true }).split(' ab')[0])} eingeplant</h2><p>Wir drucken deine ${o.items.length > 1 ? 'Kugeln' : 'Kugel'} in Ruhe – ${esc(laterTxt(o.pickup_from))} liegt sie am Stand für dich bereit.</p></div></div>${laterTiles()}`;
+      if (ph === 'print') return `<div class="status-head"><div class="art">${printerArt()}</div><div>
+          <h2>Wird gerade gedruckt</h2><p>Abholen kannst du ${o.items.length > 1 ? 'sie' : 'sie'} ${esc(laterTxt(o.pickup_from))}.</p></div></div>${laterTiles()}`;
+      if (ph === 'ready') return `<div class="status-head"><div class="art">${readyArt()}</div><div>
+          <h2>Schon fertig!</h2><p>Du kannst ${o.items.length > 1 ? 'deine Kugeln' : 'deine Kugel'} heute noch oder ${esc(laterTxt(o.pickup_from))} am Stand abholen.</p></div></div>`;
+    }
     if (ph === 'queue') return `<div class="status-head"><div class="art">${queueArt()}</div><div>
         <h2>In der Warteschlange</h2><p>${o.ahead > 0 ? `Noch ${o.ahead} ${o.ahead === 1 ? 'Kugel' : 'Kugeln'} vor dir.` : 'Du bist als Nächstes dran!'}</p></div></div>${etaTiles()}`;
     if (ph === 'print') {
@@ -692,7 +748,7 @@
       try { const r = await rpc('confirm_payment', { p_token: o.token, p_code: code }); if (r && r.error) { const e = new Error(r.error); e.code = r.error; throw e; } Object.assign(o, r); if (o.status === 'bezahlt') ok = ok || o; }
       catch (e) { err = e; }
     }
-    if (ok) { confetti(); go('order', ok.token); toast('Bezahlt! Wir starten deinen Druck.'); return true; }
+    if (ok) { confetti(); go('order', ok.token); toast(ok.pickup_later ? `Bezahlt! Abholung ${laterTxt(ok.pickup_from)}.` : 'Bezahlt! Wir starten deinen Druck.'); return true; }
     S.payErr = err;
     if (!silent) toast(errText(err), true);
     return false;
@@ -829,7 +885,8 @@
   async function loadInfo() {
     try {
       const info = await rpc('public_info');
-      const before = S.info ? `${S.info.accepting}|${S.info.sold_out}` : '';
+      const sig = x => `${x.accepting}|${x.sold_out}|${x.today_full}|${x.next_day}`;
+      const before = S.info ? sig(S.info) : '';
       S.info = info;
       if (Array.isArray(info.variants) && info.variants.length) S.variants = info.variants;
       const keys = S.variants.map(v => v.key);
@@ -837,7 +894,7 @@
       const typing = document.activeElement && document.activeElement.tagName === 'INPUT';
       for (const k in etaCache) delete etaCache[k];
       renderNotice();
-      if (S.view === 'shop' && `${info.accepting}|${info.sold_out}` !== before) { if (!typing) renderShop(); else updateDock(); }
+      if (S.view === 'shop' && sig(info) !== before) { if (!typing) renderShop(); else updateDock(); }
       else if (S.view === 'shop') { updateWait(); updateDock(); }
       renderTop();
     } catch { /* offline – Gestalten geht trotzdem */ }

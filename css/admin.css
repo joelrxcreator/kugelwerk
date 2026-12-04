@@ -389,3 +389,14 @@ a.tbtn { text-decoration: none; white-space: nowrap; }
 .nt-chip:hover { background: var(--surface-2); color: var(--ink); }
 .notice-dlg .seg button { display: inline-flex; align-items: center; gap: 6px; }
 .notice-dlg .seg .ico { width: 16px; height: 16px; }
+
+/* Abholung am nächsten Markttag */
+.st-later { background: var(--accent-tint); color: var(--accent); }
+.ocard.later { border-left: 4px solid var(--beige-2, #d9ad87); }
+.later-head { margin-top: 14px; }
+.later-hint { font-size: 13px; color: var(--ink-3); margin: 4px 4px 10px; }
+.od-pickup { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 10px 12px; border-radius: 14px; background: var(--accent-tint); color: var(--accent); }
+.od-pickup span { flex: 1; color: var(--ink); font-size: 14.5px; }
+.od-pickup .ico { width: 20px; height: 20px; flex: none; }
+.closing-row input[type="time"] { width: 122px; }
+.closing-row input[type="date"] { min-width: 0; flex: 1; }
