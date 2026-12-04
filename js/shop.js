@@ -202,14 +202,26 @@
     ready: ['Jesus, das größte Geschenk.'],
     done: ['Jesus liebt dich.']
   };
-  function faith(key, top) {
+  // Sitzt als kleines Schild auf der Oberkante eines Kastens und blendet beim Hinscrollen sanft ein
+  let faithObs = null;
+  function faith(key, target) {
+    const el = typeof target === 'string' ? app.querySelector(target) : target;
+    if (!el) return;
     const l = FAITH[key] || FAITH.shop;
     const t = l[Math.floor(Date.now() / 240000) % l.length];   // beim Warten alle 4 Min. ein anderer
-    return `<aside class="faith" style="top:${top}px">${esc(t)}</aside>`;
+    const star = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 0l1.5 4.5L12 6 7.5 7.5 6 12 4.5 7.5 0 6l4.5-1.5z"/></svg>';
+    const row = document.createElement('div');
+    row.className = 'faith';
+    row.innerHTML = `<span class="faith-tag">${star}<span>${esc(t)}</span>${star}</span>`;
+    el.classList.add('has-faith');
+    el.insertAdjacentElement('beforebegin', row);
+    if (!('IntersectionObserver' in window)) { row.classList.add('in'); return; }
+    faithObs = faithObs || new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); faithObs.unobserve(e.target); } }), { threshold: .6 });
+    faithObs.observe(row);
   }
   function renderShop() {
     const info = S.info, p = priceFor(1);
-    app.innerHTML = faith('shop', 330) + `
+    app.innerHTML = `
       <section class="hero">
         <div class="brush" aria-label="Lohmarer Familien- und Kunsthandwerker Weihnachtsmarkt">
           <div class="l1">Lohmarer</div>
@@ -250,6 +262,7 @@
         <img class="mbg" src="img/mbg-logo.svg" alt="MBG Lohmar">
       </footer>`;
     updateWait();
+    faith('shop', '.hero-media');
     $('#addBtn').onclick = addItem;
     $('#lookupBtn').onclick = () => openLookup();
     $('#privacyBtn').onclick = openPrivacy;
@@ -547,12 +560,13 @@
     $('#dock').hidden = true;
     document.title = 'Meine Bestellungen · Namenskugeln';
     const list = S.orders.filter(o => ['unbezahlt', 'bezahlt', 'fertig', 'abgeholt'].includes(o.status) || revivable(o));
-    app.innerHTML = faith('list', 120) + `
+    app.innerHTML = `
       <button class="btn ghost backlink" id="back">${I('chevronLeft')} Neue Kugel gestalten</button>
       <div class="section-title" style="margin-top:8px"><h2>Meine Bestellungen</h2></div>
       <div class="list-orders">${list.map(o => `<button class="ocard" data-t="${esc(o.token)}">
         <span class="no">${o.number ? nr(o.number) : '–'}</span>
         <span class="tx"><b>${esc(o.items.map(i => i.name).join(', '))}</b><small>${esc(statusShort(o))}</small></span>${I('chevronRight')}</button>`).join('')}</div>`;
+    faith('list', '.list-orders');
     $('#back').onclick = () => go('shop');
     app.querySelectorAll('.ocard').forEach(b => b.onclick = () => go('order', b.dataset.t));
   }
@@ -581,7 +595,8 @@
     const others = S.orders.filter(x => x.token !== o.token && ['unbezahlt', 'bezahlt', 'fertig'].includes(x.status)).length;
     const back = `<button class="btn ghost backlink" id="back">${I('chevronLeft')} ${others ? 'Alle Bestellungen' : 'Weitere Kugel bestellen'}</button>`;
     const fk = { pay: 'pay', gone: 'list', queue: 'wait', print: 'wait', ready: 'ready', done: 'done' }[ph];
-    app.innerHTML = faith(fk, ph === 'pay' ? 250 : 150) + back + (ph === 'pay' ? payView(o) : ph === 'gone' ? goneView(o) : statusView(o, ph));
+    app.innerHTML = back + (ph === 'pay' ? payView(o) : ph === 'gone' ? goneView(o) : statusView(o, ph));
+    if (fk && fk !== 'list') faith(fk, ph === 'pay' ? '.pay-steps' : '#statusCard');
     $('#back').onclick = () => others ? go('list') : go('shop');
     bindOrder(o);
   }
