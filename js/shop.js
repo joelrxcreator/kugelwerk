@@ -193,9 +193,23 @@
   }
 
   // ================= SHOP =================
+  // Kleine Weihnachts-Gedanken: senkrecht am rechten Rand, scrollen mit, nicht Teil der Bestellung
+  const FAITH = {
+    shop: ['Jesus kam für dich.'],
+    list: ['Jesus kam für dich.'],
+    pay: ['Jesus liebt dich.'],
+    wait: ['Christus ist geboren.', 'Gott wird Mensch.', 'Jesus, Licht der Welt.', 'Euch ist der Retter geboren.', 'Jesus rettet.'],
+    ready: ['Jesus, das größte Geschenk.'],
+    done: ['Jesus liebt dich.']
+  };
+  function faith(key, top) {
+    const l = FAITH[key] || FAITH.shop;
+    const t = l[Math.floor(Date.now() / 240000) % l.length];   // beim Warten alle 4 Min. ein anderer
+    return `<aside class="faith" style="top:${top}px">${esc(t)}</aside>`;
+  }
   function renderShop() {
     const info = S.info, p = priceFor(1);
-    app.innerHTML = `
+    app.innerHTML = faith('shop', 330) + `
       <section class="hero">
         <div class="brush" aria-label="Lohmarer Familien- und Kunsthandwerker Weihnachtsmarkt">
           <div class="l1">Lohmarer</div>
@@ -533,7 +547,7 @@
     $('#dock').hidden = true;
     document.title = 'Meine Bestellungen · Namenskugeln';
     const list = S.orders.filter(o => ['unbezahlt', 'bezahlt', 'fertig', 'abgeholt'].includes(o.status) || revivable(o));
-    app.innerHTML = `
+    app.innerHTML = faith('list', 120) + `
       <button class="btn ghost backlink" id="back">${I('chevronLeft')} Neue Kugel gestalten</button>
       <div class="section-title" style="margin-top:8px"><h2>Meine Bestellungen</h2></div>
       <div class="list-orders">${list.map(o => `<button class="ocard" data-t="${esc(o.token)}">
@@ -566,7 +580,8 @@
     document.title = ph === 'ready' ? `✓ Abholbereit ${nr(o.number)} · Namenskugeln` : ph === 'pay' ? 'Jetzt bezahlen · Namenskugeln' : `Bestellung ${o.number ? nr(o.number) : ''} · Namenskugeln`;
     const others = S.orders.filter(x => x.token !== o.token && ['unbezahlt', 'bezahlt', 'fertig'].includes(x.status)).length;
     const back = `<button class="btn ghost backlink" id="back">${I('chevronLeft')} ${others ? 'Alle Bestellungen' : 'Weitere Kugel bestellen'}</button>`;
-    app.innerHTML = back + (ph === 'pay' ? payView(o) : ph === 'gone' ? goneView(o) : statusView(o, ph));
+    const fk = { pay: 'pay', gone: 'list', queue: 'wait', print: 'wait', ready: 'ready', done: 'done' }[ph];
+    app.innerHTML = faith(fk, ph === 'pay' ? 250 : 150) + back + (ph === 'pay' ? payView(o) : ph === 'gone' ? goneView(o) : statusView(o, ph));
     $('#back').onclick = () => others ? go('list') : go('shop');
     bindOrder(o);
   }
