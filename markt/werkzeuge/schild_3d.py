@@ -5,9 +5,9 @@
    - Front (Weiß + Oliv): unten eine durchgehende weiße Platte (1,2 mm, lässt Licht durch, keine Lichtlücken),
      oben drauf 0,4 mm Oliv (QR-Code, Text, Rand) -> nur ein Farbwechsel. Fenster an allen 4 Ecken gefast.
    Unter dem QR: 1 scannen & bestellen · 2 an der Kasse bezahlen · 3 hier am Stand abholen.
-   - Gehäuse (Oliv), Deckel (Oliv), Rückwand (Weiß, reflektiert das Licht nach vorne).
+   - Gehäuse (Oliv), Deckel (Oliv), Rückwand (Weiß, reflektiert das Licht, 15 Haken für die Lichterkette).
    Alles ohne Stützmaterial druckbar. Front + Rückwand werden von oben eingeschoben, Deckel steckt oben drauf.
-   Fuß (Oliv): Gehäuse hineinstellen -> Schild steht 10° nach hinten geneigt, Stütze hinten gegen Umkippen.
+   Fuß (Oliv): Gehäuse hineindrücken (Klemmrippen, Rand hinten 16 mm) -> 10° nach hinten geneigt, Stütze hinten.
    Spiel 0,2 mm pro Seite, Außenkanten gefast.
 2) Kassen-Karte (Weiß + Oliv) mit dem Kassen-QR – nur wenn der Code übergeben wird (NIE ins Repo!).
 3) Ständer für die Kassen-Karte (Oliv).
@@ -251,19 +251,47 @@ def deckel():
     return platte + rahmen + blende
 
 
+HAKEN_SPALTEN = 3                  # Haken auf der Rückwand zum Aufwickeln der Lichterkette
+HAKEN_REIHEN = 5
+HAKEN_STIEL = 6.0                  # so weit steht der Stiel vor (Platz für das Kabel)
+HAKEN_KOPF = 3.0                   # Kopf wächst 45° nach oben/unten -> druckbar ohne Stützen
+
+
+def _haken(cx, cz, z0):
+    """Pilz-/Klampen-Haken: Stiel 4 x 4 mm, Kopf 4 x 10 mm (45° Überhang), liegt beim Druck oben."""
+    st = 2.0
+    stiel = Manifold.cube((2 * st, 2 * st, HAKEN_STIEL)).translate((cx - st, cz - st, z0))
+    z1 = z0 + HAKEN_STIEL
+    kopf = Manifold.batch_hull([
+        Manifold.cube((2 * st, 2 * st, 0.01)).translate((cx - st, cz - st, z1 - 0.01)),
+        Manifold.cube((2 * st, 2 * (st + HAKEN_KOPF), 0.6)).translate((cx - st, cz - st - HAKEN_KOPF, z1 + HAKEN_KOPF))])
+    return stiel + kopf
+
+
+def haken_positionen():
+    xs = [14.0, PANEL_B / 2, PANEL_B - 14.0]
+    zs = [22.0 + i * 20.0 for i in range(HAKEN_REIHEN)]          # 22 … 102 (unter Deckel-Rahmen und Griffloch)
+    return [(x, z) for z in zs for x in xs]
+
+
 def rueckwand():
-    """Weiß, reflektiert das Licht nach vorne. Kabel-Durchlass unten, Griffloch oben."""
+    """Weiß, reflektiert das Licht nach vorne. Kabel-Durchlass unten, Griffloch oben.
+    Vorne 15 Haken (3 x 5): Lichterkette im Zickzack darum wickeln."""
     p = rund_rechteck(0, 0, PANEL_B, PANEL_H, 1.0)
     kabel = fase_rechteck(PANEL_B / 2 - 7, -3, PANEL_B / 2 + 7, 16, 2)
     griff = rund_rechteck(PANEL_B / 2 - 8, PANEL_H - 9, PANEL_B / 2 + 8, PANEL_H - 4, 2.5)
-    return hoch(p.difference(kabel).difference(griff), 0, OLIV_DICKE)
+    m = hoch(p.difference(kabel).difference(griff), 0, OLIV_DICKE)
+    for cx, cz in haken_positionen():
+        m = m + _haken(cx, cz, OLIV_DICKE - 0.01)
+    return m
 
 
 NEIGUNG = 10.0                     # Grad, um die das Schild nach hinten geneigt steht
 FUSS_RAND = 3.0                    # Rand um das Gehäuse
-FUSS_HOEHE = 5.0                   # so tief steckt das Gehäuse im Fuß
+FUSS_HOEHE = 5.0                   # Rand vorne (verdeckt das Fenster nicht)
+FUSS_HOEHE_HINTEN = 16.0           # Rand hinten/seitlich steigt bis hierhin an -> Gehäuse steckt tief und fest
+KLEMM = 0.15                       # Klemmrippen drücken so weit ins Gehäuse (fester Presssitz)
 STUETZE = 24.0                     # so weit ragt die Stütze hinten über den Fuß hinaus
-FUSS_AUFLAGE = 5.0                 # Auflage-Kante unter dem Gehäuse (Mitte bleibt offen = wenig Material)
 
 
 def _fuss_kipp(m):
@@ -275,28 +303,63 @@ def fuss_z_min():
     return _fuss_kipp(hoch(aussen, -2.0, FUSS_HOEHE)).bounding_box()[2]
 
 
+def _ebene(n_kipp, offset):
+    """Schnittebene aus dem geneigten System in Welt-Koordinaten (Normale um -NEIGUNG um x gedreht)."""
+    a, b = n_kipp[1], n_kipp[2]; t = math.radians(-NEIGUNG)
+    n = np.array((0.0, a * math.cos(t) - b * math.sin(t), a * math.sin(t) + b * math.cos(t)))
+    l = np.linalg.norm(n); return tuple(n / l), offset / l
+
+
+def _rand_hoehe(y):
+    """Randhöhe im geneigten System: vorne FUSS_HOEHE, steigt nach hinten auf FUSS_HOEHE_HINTEN."""
+    y0, y1 = -SPIEL - FUSS_RAND, D + SPIEL + FUSS_RAND
+    return FUSS_HOEHE + (FUSS_HOEHE_HINTEN - FUSS_HOEHE) * (y - y0) / (y1 - y0)
+
+
+def _klemmrippe(x, y, nx, ny, oben):
+    """Senkrechte Klemmrippe an der Taschenwand; (x, y) = Gehäuse-Außenfläche, (nx, ny) zeigt ins Gehäuse. Oben angeschrägt."""
+    r = 0.8
+    c = (x - nx * (r - KLEMM), y - ny * (r - KLEMM))          # innerster Punkt liegt KLEMM im Gehäuse
+    unten = Manifold.cylinder(oben - 2.5, r, r, 24).translate((c[0], c[1], 1.0))
+    rampe = Manifold.cylinder(0.01, r, r, 24).translate((c[0] - nx * (r + KLEMM), c[1] - ny * (r + KLEMM), oben - 0.5))
+    return Manifold.batch_hull([unten, rampe])
+
+
 def fuss():
-    """Schlanker Keil-Fuß (Oliv): Gehäuse wird hineingestellt und steht dann um NEIGUNG nach hinten geneigt.
+    """Keil-Fuß (Oliv): Gehäuse wird hineingedrückt und steht dann um NEIGUNG nach hinten geneigt.
+    Rand vorne niedrig (Fenster frei), seitlich/hinten hoch; Klemmrippen halten das Gehäuse fest.
     Im 'geneigten' System: Gehäuseboden liegt bei z=0, Gehäuse-Front bei y=0."""
     tasche = fase_rechteck(0, 0, W, D, FASE).buffer(SPIEL, join_style=2)
     aussen = tasche.buffer(FUSS_RAND, join_style=2)
-    innen = fase_rechteck(FUSS_AUFLAGE, FUSS_AUFLAGE, W - FUSS_AUFLAGE, D - FUSS_AUFLAGE, 2)
-    block = _fuss_kipp(hoch(aussen, -2.0, FUSS_HOEHE))
-    z_min = block.bounding_box()[2]
+    block = _fuss_kipp(hoch(aussen, -2.0, FUSS_HOEHE_HINTEN))
+    z_min = _fuss_kipp(hoch(aussen, -2.0, FUSS_HOEHE)).bounding_box()[2]
     # senkrecht bis zum Tisch verlängern (Unterkante gefast), oben wieder schräg abschneiden
     proj = block.project()
     from manifold3d import JoinType
     prisma = Manifold.batch_hull([
         Manifold.extrude(proj.offset(-FASE_KANTE, JoinType.Miter), 0.01).translate((0, 0, z_min)),
         Manifold.extrude(proj, 60).translate((0, 0, z_min + FASE_KANTE))])
-    n = (0, -math.sin(math.radians(NEIGUNG)), -math.cos(math.radians(NEIGUNG)))  # zeigt nach "unten" im Kippsystem
-    f = prisma.trim_by_plane(n, -FUSS_HOEHE)
+    # schräge Oberkante: z <= _rand_hoehe(y)  <=>  k*y - z >= -(FUSS_HOEHE - k*y0)
+    y0, y1 = -SPIEL - FUSS_RAND, D + SPIEL + FUSS_RAND
+    k = (FUSS_HOEHE_HINTEN - FUSS_HOEHE) / (y1 - y0)
+    n, off = _ebene((0.0, k, -1.0), -(FUSS_HOEHE - k * y0))
+    f = prisma.trim_by_plane(n, off)
     # kleine Stütze nach hinten (gegen Umkippen), flach, zur Spitze schmaler, Ecken gefast
     hy = f.bounding_box()[4]
     stuetze = Polygon([(W / 2 - 26, hy - 12), (W / 2 + 26, hy - 12), (W / 2 + 14, hy + STUETZE), (W / 2 - 14, hy + STUETZE)])
     stuetze = stuetze.buffer(-3, join_style=2).buffer(3, join_style=3)
     f = f + fasen_koerper(stuetze, z_min, z_min + 3.0, oben=0.6)
-    f = f - _fuss_kipp(hoch(tasche, 0, 80)) - _fuss_kipp(hoch(innen, -60, 80))
+    # Kerbe hinten für das Kabel (Kabelloch im Gehäuse liegt 7–17 mm hoch)
+    kerbe = _fuss_kipp(hoch(fase_rechteck(W / 2 - 8, D - 1, W / 2 + 8, D + 10, 1.0), FUSS_HOEHE, 80))
+    f = f - _fuss_kipp(hoch(tasche, 0, 80)) - kerbe
+    # Boden bleibt geschlossen (schwerer = steht stabiler)
+    # Klemmrippen: je 2 links/rechts, 2 hinten (neben der Kabel-Kerbe)
+    rippen = []
+    for y in (9.0, 22.0):
+        rippen += [_klemmrippe(0.0, y, 1, 0, _rand_hoehe(y)), _klemmrippe(W, y, -1, 0, _rand_hoehe(y))]
+    for x in (22.0, W - 22.0):
+        rippen.append(_klemmrippe(x, D, 0, -1, _rand_hoehe(D)))
+    f = f + _fuss_kipp(sum(rippen[1:], rippen[0]))
     return f.translate((0, 0, -z_min))
 
 
@@ -444,6 +507,8 @@ def main():
     ])
     schreibe_3mf(os.path.join(aus, 'leuchtschild-front.3mf'), [
         ('Front (Weiß + Oliv)', [('Front weiß', fw, 1), ('Front oliv', fo, 2)], (80, 67))])
+    schreibe_3mf(os.path.join(aus, 'leuchtschild-fuss.3mf'), [('Fuß (Oliv)', [('Fuß', fu, 2)], an(fu, 76, 98))])
+    schreibe_3mf(os.path.join(aus, 'leuchtschild-rueckwand.3mf'), [('Rückwand (Weiß)', [('Rückwand', rw, 1)], an(rw, 80, 67))])
 
     st = kassen_staender()
     schreibe_stl(os.path.join(aus, 'kasse-staender.stl'), st)

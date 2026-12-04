@@ -8,14 +8,15 @@
   Den Spülturm (Prime Tower) ggf. in die freie Ecke rechts unten ziehen.
 - Einstellungen: 0,2 mm Schicht, **keine Stützen**, Front **nicht** drehen (liegt flach, Schrift nach oben).
 - Front: unten eine durchgehende weiße Platte (1,2 mm, Licht scheint durch, keine Lichtlücken), oben drauf 0,4 mm Oliv (QR, Schrift, Rand) → nur **ein** Farbwechsel. Fenster an allen 4 Ecken gefast.
-  Nur die Front neu drucken? → **`leuchtschild-front.3mf`**.
+  Einzelne Teile neu drucken: **`leuchtschild-front.3mf`**, **`leuchtschild-fuss.3mf`**, **`leuchtschild-rueckwand.3mf`**.
+- Rückwand hat vorne 15 Haken (3 × 5): Lichterkette im Zickzack darum wickeln. Liegt beim Druck mit den Haken nach oben, keine Stützen.
 
 **Zusammenbau**
 1. Front von oben in den vorderen Schlitz des Gehäuses schieben (QR nach vorn).
-2. Das LED-Ende der Lichterkette von hinten durch das kleine Loch unten in der Gehäuse-Rückseite fädeln, Kette locker zusammengeknüllt und gleichmäßig verteilt ins Gehäuse legen. Batteriebox bleibt draußen (auf die Stütze hinten legen).
-3. Weiße Rückwand (Reflektor) in den hinteren Schlitz schieben – Kabel durch die Aussparung unten führen.
+2. Lichterkette im Zickzack um die Haken der weißen Rückwand wickeln, das Kabel-Ende unten durch die Aussparung führen.
+3. Rückwand (Haken nach vorn) in den hinteren Schlitz schieben, Kabel durch das kleine Loch unten in der Gehäuse-Rückseite nach draußen. Batteriebox bleibt draußen (auf die Stütze hinten legen).
 4. Deckel oben aufstecken.
-5. Gehäuse in den **Fuß** stellen → das Schild steht 10° nach hinten geneigt (besser lesbar). Es steckt 5 mm tief im Fuß und liegt sicher auf. Die flache Stütze hinten verhindert Umkippen, darauf kann auch die Batteriebox liegen.
+5. Gehäuse fest in den **Fuß** drücken (Klemmrippen, sitzt stramm) → das Schild steht 10° nach hinten geneigt. Rand vorne 5 mm (Fenster bleibt frei), seitlich/hinten bis 16 mm hoch, hinten eine Kerbe fürs Kabel. Die flache Stütze hinten verhindert Umkippen, darauf kann auch die Batteriebox liegen.
 
 Tipp: Warmweiße Lichterkette, ruhig 20–40 LEDs. Vorher im Dunkeln mit dem Handy testen.
 
