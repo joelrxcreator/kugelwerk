@@ -21,7 +21,8 @@
 Tipp: Warmweiße Lichterkette, ruhig 20–40 LEDs. Vorher im Dunkeln mit dem Handy testen.
 
 ## 2 · Kassen-QR
-- `kasse-staender.stl` (Oliv): Karte vorne in die flache Rinne stellen und nach hinten an die Stütze lehnen (15° schräg). Die Kante vorne verdeckt nur 3,6 mm, der ganze Text bleibt sichtbar.
+- Karte: 1,6 mm Weiß durchgehend + 0,4 mm Oliv oben (nur ein Farbwechsel), lässt etwas Licht durch.
+- `kasse-schale.3mf` (Oliv, 2 cm hoch): liegt flach hinter der Theke. Lichterkette von der offenen Seite unter die Karte schieben, Karte von dort in die Nut schieben (sitzt leicht stramm, schaut 3 mm raus zum Herausziehen). Kein Stützmaterial nötig.
 - Die **Karte selbst ist nicht im Repo**, weil sie den geheimen Kassen-Code enthält. Joel hat sie als Datei bekommen.
 - Wird im Backoffice ein **neuer Kassen-Code** erzeugt, muss die Karte neu gedruckt werden:
   `python3 markt/werkzeuge/schild_3d.py <ordner-außerhalb-des-repos> <code>`

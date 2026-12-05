@@ -9,8 +9,8 @@
    Alles ohne Stützmaterial druckbar. Front + Rückwand werden von oben eingeschoben, Deckel steckt oben drauf.
    Fuß (Oliv): Gehäuse hineindrücken (Klemmrippen, Rand hinten 16 mm) -> 10° nach hinten geneigt, Stütze hinten.
    Spiel 0,2 mm pro Seite, Außenkanten gefast.
-2) Kassen-Karte (Weiß + Oliv) mit dem Kassen-QR – nur wenn der Code übergeben wird (NIE ins Repo!).
-3) Ständer für die Kassen-Karte (Oliv).
+2) Kassen-Karte (1,6 mm Weiß + 0,4 mm Oliv oben) mit dem Kassen-QR – nur wenn der Code übergeben wird (NIE ins Repo!).
+3) Leucht-Schale für die Kassen-Karte (Oliv): liegt flach, Karte wird oben in die Nut geschoben, Lichterkette darunter.
 
 Aufruf:  python3 markt/werkzeuge/schild_3d.py [ausgabe-ordner] [kassen-code]
 Braucht: pip install manifold3d shapely fonttools brotli qrcode numpy
@@ -412,12 +412,14 @@ def front_teile(schrift_b, schrift_sb):
 
 
 # ------------------------------------------------------------------ Kassen-Karte + Ständer
-K_B, K_H, K_D = 72.0, 98.0, 2.4      # Karte
+K_B, K_H = 72.0, 98.0              # Karte
+K_WEISS = 1.6                      # weiße Platte, durchgehend (etwas dicker als die Leuchtschild-Front -> leuchtet sanfter)
+K_OLIV = 0.4                       # Oliv nur oben drauf (2 Schichten) -> nur ein Farbwechsel
+K_D = K_WEISS + K_OLIV
+
 
 def kassen_karte_2d(code, schrift_b, schrift_sb):
     karte = rund_rechteck(0, 0, K_B, K_H, 6)
-    loch = Polygon([(K_B / 2 + 4 * math.cos(a), K_H - 7 + 4 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 40)])
-    karte = karte.difference(loch)
     cx = K_B / 2
     modul = 1.6
     qrf, n = qr_form(f'{SHOP}?k={code}', modul, 0, 0)
@@ -433,47 +435,47 @@ def kassen_karte_2d(code, schrift_b, schrift_sb):
         zentriert(t1, b1, cx, qy + qs + 4.0),
         zentriert(t2, b2, cx, 9.4),
         zentriert(t3, b3, cx, 5.4),
-    ]).buffer(0.02, join_style=2).difference(loch)
+    ]).buffer(0.02, join_style=2)
     return karte, oliv.intersection(karte)
 
 
 def kassen_karte(code, schrift_b, schrift_sb):
     karte, oliv = kassen_karte_2d(code, schrift_b, schrift_sb)
-    weiss = hoch(karte, 0, K_D)
-    olivk = hoch(oliv, K_D, K_D + 0.8)
-    return weiss, olivk
+    return hoch(karte, 0, K_WEISS), hoch(oliv, K_WEISS, K_D)
 
 
-K_NEIGUNG = 15.0                   # Kassen-Karte steht 15° nach hinten geneigt
+# Leucht-Schale: liegt flach auf/hinter der Theke, Karte wird von oben (offene Seite) in eine Nut geschoben,
+# darunter Platz für eine Lichterkette. Wände links, rechts, unten; Seite oben offen (Kette + Kabel).
+S_HOEHE = 20.0                     # Gesamthöhe der Schale
+S_WAND = 2.0                       # Wand außen neben der Nut
+S_BODEN = 2.0
+S_LIPPE = 1.4                      # so weit greift die Kante über den Kartenrand (Rahmen beginnt erst bei 1,6 mm)
+S_DECKE = 1.2                      # Materialstärke über der Nut
+S_SPIEL = 0.3                      # Spiel seitlich
+S_NUT = K_D + 0.25                 # Nut-Höhe (leicht stramm, Karte rutscht nicht)
+S_UEBERSTAND = 3.0                 # Karte schaut oben 3 mm raus (zum Herausziehen)
 
 
-def kassen_karte_lage():
-    """Lage der Karte im Ständer: (Kipp-Funktion, Punkt vorne unten an der Karte)."""
-    return (lambda m: m.rotate((-K_NEIGUNG, 0, 0))), (0.0, 10.0, 2.0)
+def kassen_schale():
+    """Koordinaten: Karte liegt bei x 0..K_B, y 0..K_H (y=0 = unten, Text-Seite), Oberseite Schale z=S_HOEHE."""
+    x0, x1 = -S_SPIEL - S_WAND, K_B + S_SPIEL + S_WAND
+    y0, y1 = -S_SPIEL - S_WAND, K_H - S_UEBERSTAND
+    aussen = fasen_koerper(fase_rechteck(x0, y0, x1, y1 + 3, 2.0), 0, S_HOEHE, unten=0.6, oben=0.6)
+    aussen = aussen - Manifold.cube((200, 20, 50)).translate((-50, y1, -5))           # offene Seite gerade abschneiden
+    nz1 = S_HOEHE - S_DECKE; nz0 = nz1 - S_NUT
+    nut = Manifold.cube((K_B + 2 * S_SPIEL, K_H, S_NUT)).translate((-S_SPIEL, -S_SPIEL, nz0))
+    # Einführschräge an der offenen Seite
+    mund = Manifold.batch_hull([
+        Manifold.cube((K_B + 2 * S_SPIEL, 0.01, S_NUT)).translate((-S_SPIEL, y1 - 2.0, nz0)),
+        Manifold.cube((K_B + 2 * S_SPIEL + 1.2, 0.01, S_NUT + 1.2)).translate((-S_SPIEL - 0.6, y1 + 0.01, nz0 - 0.6))])
+    fenster = Manifold.cube((K_B - 2 * S_LIPPE, K_H, 10)).translate((S_LIPPE, S_LIPPE, nz1 - 0.01))
+    kammer = Manifold.cube((K_B - 2 * S_LIPPE, K_H, nz0 - S_BODEN + 0.01)).translate((S_LIPPE, S_LIPPE, S_BODEN))
+    return aussen - nut - mund - fenster - kammer
 
 
-def kassen_staender():
-    """Flacher Ständer: niedrige Kante vorne (verdeckt nur ~3,5 mm der Karte, Text bleibt frei),
-    Stütze hinten. Karte 2,4 mm + 0,8 mm Relief, 0,3 mm Spiel."""
-    b, t = 84.0, 50.0
-    kipp, (_, y0, z0) = kassen_karte_lage()
-    a = math.radians(K_NEIGUNG)
-    n = (0.0, math.cos(a), -math.sin(a))                # zeigt von der Kartenrückseite nach hinten
-    hoch_v = (0.0, math.sin(a), math.cos(a))            # entlang der Karte nach oben
-    dicke = K_D + 0.8 + 0.3
-    platte = fasen_koerper(fase_rechteck(0, 0, b, t, 3), 0, 3, unten=0.6)
-    kante = fasen_koerper(fase_rechteck(3, 4, b - 3, y0 + 4, 1.5), 0, 5.5, oben=0.6)
-    # Stütze (Finne) hinten: liegt an der Kartenrückseite an
-    finne = Manifold.cube((14, t - 6, 60)).translate((b / 2 - 7, 3, 0))
-    hinten = n[1] * y0 + n[2] * z0 + dicke              # Ebene der Kartenrückseite
-    finne = finne.trim_by_plane(n, hinten)
-    A = (y0 + dicke * n[1] + 48 * hoch_v[1], z0 + dicke * n[2] + 48 * hoch_v[2])   # oberer Anlagepunkt
-    B = (t - 4, 3.0)
-    d = (B[0] - A[0], B[1] - A[1]); l = math.hypot(*d); nn = (0.0, d[1] / l, -d[0] / l)
-    if nn[1] * (30 - A[0]) + nn[2] * (3 - A[1]) < 0: nn = (0.0, -nn[1], -nn[2])
-    finne = finne.trim_by_plane(nn, nn[1] * A[0] + nn[2] * A[1])
-    karte = kipp(Manifold.cube((K_B + 0.8, dicke, 150)).translate((-(K_B + 0.8) / 2, 0, 0))).translate((b / 2, y0, z0))
-    return (platte + kante + finne) - karte
+def kassen_lage():
+    """Karte (Druck-Lage) -> Lage in der Schale."""
+    return lambda m: m.translate((0, 0, S_HOEHE - S_DECKE - S_NUT + 0.125))
 
 
 # ------------------------------------------------------------------ Ausgabe
@@ -510,14 +512,15 @@ def main():
     schreibe_3mf(os.path.join(aus, 'leuchtschild-fuss.3mf'), [('Fuß (Oliv)', [('Fuß', fu, 2)], an(fu, 76, 98))])
     schreibe_3mf(os.path.join(aus, 'leuchtschild-rueckwand.3mf'), [('Rückwand (Weiß)', [('Rückwand', rw, 1)], an(rw, 80, 67))])
 
-    st = kassen_staender()
-    schreibe_stl(os.path.join(aus, 'kasse-staender.stl'), st)
+    sc = kassen_schale()
+    assert sc.status().name == 'NoError' and not sc.is_empty()
+    schreibe_stl(os.path.join(aus, 'kasse-schale.stl'), sc)
+    schreibe_3mf(os.path.join(aus, 'kasse-schale.3mf'), [('Leucht-Schale (Oliv)', [('Schale', sc, 2)], an(sc, 88, 80))])
 
     if code:
         kw, ko = kassen_karte(code, sb, ssb)
         schreibe_3mf(os.path.join(aus, f'kasse-karte-{code}.3mf'), [
             ('Kassen-Karte (Weiß + Oliv)', [('Karte weiß', kw, 1), ('Karte oliv', ko, 2)], (92, 79)),
-            ('Ständer (Oliv)', [('Ständer', st, 2)], (86, 10)),
         ])
         schreibe_stl(os.path.join(aus, f'kasse-karte-{code}-weiss.stl'), kw)
         schreibe_stl(os.path.join(aus, f'kasse-karte-{code}-oliv.stl'), ko)
