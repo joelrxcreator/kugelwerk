@@ -387,7 +387,7 @@
         <a class="btn secondary" href="${genLink(label, items)}" target="kugelwerk-generator" title="Fertige 3MF-Datei für Bambu Studio erzeugen">${I('download')} 3D-Datei</a>
         <a class="btn secondary" href="${genLink(label, items, 'laser')}" target="kugelwerk-laser" title="SVG-Datei für den Laser (LightBurn) erzeugen">${I('download')} Laser</a>
         <button class="btn pine" data-finish="${pl.id}">${I('check')} Druck fertig</button>
-        <button class="btn secondary" data-time="${pl.id}" title="Druckzeit anpassen">${I('clock')} ${pl.minutes} Min.</button>
+        <button class="btn secondary" data-time="${pl.id}" title="Restzeit anpassen">${I('clock')} Zeit ändern</button>
         <button class="btn secondary" data-abort="${pl.id}" title="Abbrechen – Kugeln zurück in die Warteschlange">${I('undo')}</button>
       </div>
     </div>`;
@@ -474,8 +474,11 @@
     });
     on('[data-time]', async el => {
       const pl = S.data.plates.find(p => p.id === el.dataset.time);
-      const v = await dialog({ title: 'Druckzeit dieser Platte', text: 'Gesamtdauer in Minuten (z. B. aus Bambu Studio). Die Abholzeiten passen sich automatisch an.', input: { type: 'number', value: pl.minutes }, ok: 'Speichern' });
-      if (v != null && +v > 0) act('admin_set_plate_minutes', { p_plate: pl.id, p_minutes: Math.round(+v) }, 'Druckzeit gespeichert');
+      // Restzeit eingeben (wie am Drucker angezeigt) – daraus wird die Gesamtdauer berechnet
+      const elapsed = Math.max(0, (Date.now() - new Date(pl.started_at).getTime()) / 60000);
+      const restNow = Math.max(1, Math.round(pl.minutes - elapsed));
+      const v = await dialog({ title: 'Wie lange druckt sie noch?', text: `Restzeit in Minuten – so wie sie am Drucker steht. Läuft seit ${Math.round(elapsed)} Min. Die Abholzeiten der Kunden passen sich automatisch an.`, input: { type: 'number', value: restNow }, ok: 'Speichern' });
+      if (v != null && v !== '' && +v >= 0) act('admin_set_plate_minutes', { p_plate: pl.id, p_minutes: Math.max(1, Math.round(elapsed + +v)) }, `Noch ${Math.round(+v)} Min. gespeichert`);
     });
     on('[data-pick]', async el => {
       const id = el.dataset.pick;
