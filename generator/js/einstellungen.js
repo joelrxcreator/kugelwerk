@@ -13,13 +13,15 @@ export const STANDARD = {
   maxBruecke: 4.5,       // (alt, nicht mehr genutzt)
   maxSchwung: 22,        // Schreibschrift-Bogen höchstens so lang (waagerecht) – V -> i, W -> i, Y -> u
   grundlinie: 0.4,       // „unten“ = unteres 40 % des Namens
-  ohneVerbindungNach: ['T', 'F'], // nach diesen Buchstaben nie Brücke/Schieben (Teil hängt am Motiv)
+  ohneVerbindungNach: ['T'], // nach diesen Buchstaben nie Brücke/Schieben (Teil hängt am Motiv)
+  nurSchiebenNach: ['F'],    // nach F nur ranschieben (Mittelstrich dockt am nächsten Buchstaben an), nie Brücke/Bogen
   maxSchieben: 3,        // so weit darf ein abgesetzter Anfangs-/Endbuchstabe rangeschoben werden
   maxBeruehrung: 3.5,    // berühren sich zwei Buchstaben breiter, kleben sie aneinander -> nicht schieben
   abstandRing: 2.0,      // Name hält mindestens so viel Abstand zum Ring
   nameMaxBreite: 80,     // größte Namensbreite
   nameMaxHoehe: 36,      // größte Namenshöhe (gesamt)
   nameMaxKern: 30,       // Großbuchstaben-Höhe darf bis hierhin gehen, auch wenn f/J/y weit hinausragen (z. B. „Elif“)
+  nameNotfallGroesser: [1.15, 1.3, 1.45], // finden Motive keinen Halt (sehr kurze Namen): Name schrittweise so viel größer
   nameMinHoehe: 12,      // Großbuchstaben kleiner als das -> Hinweis „langer Name“
   randAussen: 0.4,       // Motive bleiben so weit innerhalb der Außenkante
   glaetten: 0,           // Ritzen schließen: aus (Joel will keine Extra-Striche, z. B. im „a“)
@@ -72,4 +74,5 @@ export const SUCHE = {
   innenSchritt: 1,
   feinGroesse: [0.92, 1.08], // alle Motive GEMEINSAM bis ± 8 % kleiner/größer, wenn es schöner passt (nie unterschiedlich)
   notGroesse: 1.1,            // passt gar nichts: Notfall +10 %
+  notfall: { winkel: 60, nachInnen: 18 }, // passt immer noch nichts: viel weiter suchen
 };

@@ -1,8 +1,8 @@
 // Flache Form -> 3D-Körper (gerade hochgezogen) -> 3MF (Bambu Studio) oder STL.
 // Gedruckt wird umgedreht (Schauseite liegt auf der Platte), deshalb wird für den Druck gespiegelt.
 
-import * as G from './geo.js?v=7';
-import { STANDARD } from './einstellungen.js?v=7';
+import * as G from './geo.js?v=8';
+import { STANDARD } from './einstellungen.js?v=8';
 
 const signierteFlaeche = p => {
   let s = 0;

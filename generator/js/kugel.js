@@ -4,9 +4,9 @@
 // 3. Motive diagonal an den Ring setzen, leicht verschieben/drehen, bis sie Ring UND Namen sicher berühren.
 // 4. Alles vereinigen und prüfen (ein Teil, Verbindungen >= 0,8 mm).
 
-import * as G from './geo.js?v=7';
-import { STANDARD, MOTIVE, SUCHE } from './einstellungen.js?v=7';
-import { nameZuForm, nameGlyphen } from './schrift.js?v=7';
+import * as G from './geo.js?v=8';
+import { STANDARD, MOTIVE, SUCHE } from './einstellungen.js?v=8';
+import { nameZuForm, nameGlyphen } from './schrift.js?v=8';
 
 const rad = g => g * Math.PI / 180;
 
@@ -95,7 +95,9 @@ function verbindeName(form, cfg, protokoll, glyphen = []) {
     const [links, rechts] = G.grenzen(fa).cx < G.grenzen(fb).cx ? [a, b] : [b, a];
     const gl = [...gGlyphen(links)], gr = gGlyphen(rechts);
     const letzter = gl.length ? Math.max(...gl) : -1;
-    const ohneBruecke = letzter >= 0 && !gr.has(letzter) && cfg.ohneVerbindungNach.includes(glyphen[letzter].zeichen);
+    const nachZeichen = letzter >= 0 && !gr.has(letzter) ? glyphen[letzter].zeichen : '';
+    const ohneSchieben = cfg.ohneVerbindungNach.includes(nachZeichen);
+    const ohneBruecke = ohneSchieben || (cfg.nurSchiebenNach || []).includes(nachZeichen);
 
     {
       // Abgesetzter Anfangs- oder Endbuchstabe: ranschieben (wie bei "Paul")
@@ -107,11 +109,11 @@ function verbindeName(form, cfg, protokoll, glyphen = []) {
       let geschoben = false;
       // nur Buchstaben nebeneinander schieben (nicht z. B. einen T-Balken über dem Stamm)
       const nebeneinander = Math.min(bk.y1, bg.y1) - Math.max(bk.y0, bg.y0) > 0.5 * Math.min(bk.h, bg.h);
-      if (richtung && !klein_ && nebeneinander && !ohneBruecke && np.d > 0.05) {
+      if (richtung && !klein_ && nebeneinander && !ohneSchieben && np.d > 0.05) {
         for (let s = 0.1; s <= cfg.maxSchieben + 1e-9; s += 0.1) {
           const neu = G.verschiebe(fk, richtung * s, 0);
           const v = G.verbindung(neu, fg);
-          if (v >= cfg.zielVerbindung) {
+          if (v >= (cfg.schiebeZiel ?? cfg.zielVerbindung)) {
             const schnitt = G.schneide(neu, fg);
             // nur an EINER Stelle punktuell berühren, nicht der Länge nach ankleben,
             // und nicht in einen i-Punkt hineinrutschen (wie bei "Wilma")
@@ -131,10 +133,10 @@ function verbindeName(form, cfg, protokoll, glyphen = []) {
       }
       if (!geschoben) {
         const vorher = G.verbindung(fk, fg);
-        if (vorher >= cfg.zielVerbindung) {
+        if (vorher >= (cfg.schiebeZiel ?? cfg.zielVerbindung)) {
           protokoll.push('Buchstaben berühren sich schon');
         } else if (ohneBruecke) {
-          protokoll.push(`Nach „${glyphen[letzter].zeichen}“ keine Brücke – Teil hängt an einem Motiv`);
+          protokoll.push(`Nach „${nachZeichen}“ keine Brücke – Teil hängt an einem Motiv`);
         } else if (np.d <= cfg.kleineLuecke || (klein_ && np.d <= cfg.maxBruecke)) {
           // winzige Lücke (T-Balken) oder kleines Zeichen (Bindestrich): an der engsten Stelle
           const br = brueckeZwischen(fk, fg, cfg.brueckeBuchstabe);
@@ -293,6 +295,7 @@ function innenraeume(flaechen) {
 
 function platziere(stueck, ring, name, belegt, innen, aussen, cfg, zielTeil = name, nameZone = name, nameTeile = [], obergrenze = Infinity) {
   const { flaechen, luecken, winkel: w0, haupt, drehMax = 0, drehZiel = 0, groesse = 1, start = null } = stueck;
+  const S = cfg.suche || SUCHE; // Suchbereich (im Notfall weiter)
   const roh = flaechen.flat();
   const rohGrob = vereinfache(roh, 0.04); // für die schnelle Vorprüfung
   let best = null;
@@ -310,8 +313,8 @@ function platziere(stueck, ring, name, belegt, innen, aussen, cfg, zielTeil = na
   const nah = w => {
     const key = Math.round(w * 10);
     if (!nahCache.has(key)) {
-      const u = [Math.cos(rad(w)), Math.sin(rad(w))], m = aussen - radius - SUCHE.nachInnen / 2;
-      const h = radius + SUCHE.nachInnen / 2 + 2;
+      const u = [Math.cos(rad(w)), Math.sin(rad(w))], m = aussen - radius - S.nachInnen / 2;
+      const h = radius + S.nachInnen / 2 + 2;
       const box = { x0: u[0] * m - h, x1: u[0] * m + h, y0: u[1] * m - h, y1: u[1] * m + h };
       nahCache.set(key, { ring: ausschnitt(ring, box), name: ausschnitt(name, box), nameGrob: vereinfache(ausschnitt(name, box), 0.04), zone: ausschnitt(nameZone, box), ziel: zielTeil === name ? null : ausschnitt(zielTeil, box),
         teile: nameTeile.length > 1 ? nameTeile.map(t => ausschnitt(t, box)).filter(t => t.length) : [] });
@@ -384,13 +387,13 @@ function platziere(stueck, ring, name, belegt, innen, aussen, cfg, zielTeil = na
     for (let x = -weite; x <= weite + 1e-9; x += schritt) l.push(mitte + x);
     return l;
   };
-  const drehungen = drehMax ? bereich(0, drehMax, Math.max(SUCHE.drehSchritt * 2, drehMax / 2)) : [0];
+  const drehungen = drehMax ? bereich(0, drehMax, Math.max(S.drehSchritt * 2, drehMax / 2)) : [0];
   // Nur Feinsuche um eine bekannte Lage (für „alle Motive gemeinsam etwas größer/kleiner“)
   if (start) {
     const kand = [];
-    for (const w of bereich(start.winkel, SUCHE.winkelSchritt * 2, SUCHE.winkelSchritt)) {
-      if (Math.abs(w - w0) > SUCHE.winkel) continue;
-      for (const dr of drehMax ? bereich(start.drehung, SUCHE.drehSchritt * 2, SUCHE.drehSchritt).filter(x => Math.abs(x) <= drehMax) : [0])
+    for (const w of bereich(start.winkel, S.winkelSchritt * 2, S.winkelSchritt)) {
+      if (Math.abs(w - w0) > S.winkel) continue;
+      for (const dr of drehMax ? bereich(start.drehung, S.drehSchritt * 2, S.drehSchritt).filter(x => Math.abs(x) <= drehMax) : [0])
         for (let d = Math.max(0, start.nachInnen - 1.5); d <= start.nachInnen + 1.5 + 1e-9; d += 0.5) kand.push([w, dr, groesse, d]);
     }
     bewerte(kand);
@@ -399,19 +402,19 @@ function platziere(stueck, ring, name, belegt, innen, aussen, cfg, zielTeil = na
   // Größe ist für alle Teile eines Motivs gleich (wird außen festgelegt)
   for (const k of [groesse]) {
     // grob suchen (Ebene für Ebene nach innen, solange das noch besser werden kann) …
-    for (let d = 0; d <= SUCHE.nachInnen + 1e-9; d += SUCHE.innenSchritt) {
+    for (let d = 0; d <= S.nachInnen + 1e-9; d += S.innenSchritt) {
       if (d * 2 - cfg.bonusTeileVerbinden >= (best ? best.wert : obergrenze)) break;
       const kand = [];
-      for (const w of bereich(w0, SUCHE.winkel, SUCHE.winkelSchritt * 2)) for (const dr of drehungen) kand.push([w, dr, k, d]);
+      for (const w of bereich(w0, S.winkel, S.winkelSchritt * 2)) for (const dr of drehungen) kand.push([w, dr, k, d]);
       bewerte(kand);
     }
     // … dann um den besten Treffer fein nachsuchen
     if (best) {
       const g = best, kand = [];
-      const feinD = drehMax ? bereich(g.drehung, SUCHE.drehSchritt * 2, SUCHE.drehSchritt).filter(x => Math.abs(x) <= drehMax) : [0];
-      for (const w of bereich(g.winkel, SUCHE.winkelSchritt * 2, SUCHE.winkelSchritt).filter(x => Math.abs(x - w0) <= SUCHE.winkel))
+      const feinD = drehMax ? bereich(g.drehung, S.drehSchritt * 2, S.drehSchritt).filter(x => Math.abs(x) <= drehMax) : [0];
+      for (const w of bereich(g.winkel, S.winkelSchritt * 2, S.winkelSchritt).filter(x => Math.abs(x - w0) <= S.winkel))
         for (const dr of feinD)
-          for (const d of [g.nachInnen, g.nachInnen - SUCHE.innenSchritt / 2, g.nachInnen - SUCHE.innenSchritt / 4, g.nachInnen + SUCHE.innenSchritt / 4])
+          for (const d of [g.nachInnen, g.nachInnen - S.innenSchritt / 2, g.nachInnen - S.innenSchritt / 4, g.nachInnen + S.innenSchritt / 4])
             if (d >= 0) kand.push([w, dr, k, d]);
       bewerte(kand);
       break;
@@ -454,27 +457,102 @@ function vereinfache(form, tol) {
 }
 
 // ---------- Hauptfunktion ----------
-// Ganze Kugel kleiner/größer (z. B. 0.8 = 80 %): Ring, Motive und Namensgröße werden mitskaliert,
-// die Druck-Mindestmaße (Verbindungen ≥ 0,8 mm, Brückenbreiten) bleiben in echten Millimetern.
-const MITSKALIEREN = ['nameMaxBreite', 'nameMaxHoehe', 'nameMaxKern', 'maxSchwung', 'maxSchieben', 'maxBeruehrung', 'abstandRing'];
-export function skaliereTeile(teileDaten, f) {
-  if (f === 1) return teileDaten;
-  const pt = p => p.map(([x, y]) => [x * f, y * f]);
-  const neu = {};
-  for (const [k, t] of Object.entries(teileDaten)) {
-    neu[k] = { ...t, breite: t.breite * f, hoehe: t.hoehe * f, flaechen: t.flaechen.map(fl => ({ aussen: pt(fl.aussen), loecher: fl.loecher.map(pt) })) };
-    if (t.innenRadius) neu[k].innenRadius = t.innenRadius * f;
-    if (t.aussenRadius) neu[k].aussenRadius = t.aussenRadius * f;
+// So bleibt die Kugel bei jeder Größe GLEICH (nur kleiner): Sie wird immer in 100 % berechnet und dann
+// als Ganzes verkleinert. Damit die echten Druck-Mindestmaße trotzdem stimmen, rechnen wir in 100 % mit
+// entsprechend breiteren Brücken/Verbindungen (z. B. bei 60 %: 0,8 mm / 0,6 = 1,33 mm -> nach dem Verkleinern 0,8 mm).
+export function baueKugel({ font, teileDaten, name, motiv, einstellungen = {} }) {
+  const cfg = { ...STANDARD, ...einstellungen };
+  const f = Math.min(1, Math.max(0.5, cfg.groesse || 1));
+  cfg.groesse = f;
+  const echt = k => k / f; // echte Millimeter -> Millimeter in 100 %
+  const c100 = { ...cfg, groesse: 1,
+    brueckePunkt: echt(cfg.brueckePunkt), brueckeBuchstabe: echt(cfg.brueckeBuchstabe),
+    schiebeZiel: Math.max(cfg.zielVerbindung, echt(cfg.minVerbindung)) };
+  const verkleinert = k => {
+    const sk = form => (f === 1 ? form : G.skaliere(form, f));
+    const ring = sk(k.ring), nameForm = sk(k.nameForm);
+    const bruecken = k.bruecken.map(b => ({ ...b, form: sk(b.form), breite: b.breite * f }));
+    const rand = teileDaten.ring.aussenRadius * f - cfg.randAussen;
+    const extra = [];
+    const motive = k.motive.map(m0 => {
+      if (!m0.form) return { ...m0 };
+      const m = { ...m0, form: sk(m0.form), vRing: (m0.vRing || 0) * f, vName: (m0.vName || 0) * f };
+      // Ist eine Verbindung durchs Verkleinern zu schmal geworden? Winzige Hohlkehle an der Berührstelle
+      if (m.vRing < cfg.minVerbindung) ({ form: m.form, v: m.vRing } = hohlkehle(m.form, ring, cfg.minVerbindung, rand));
+      if (m.haupt && m.vName < cfg.minVerbindung) ({ form: m.form, v: m.vName } = hohlkehle(m.form, nameForm, cfg.minVerbindung, rand));
+      extra.push(m.form);
+      return m;
+    });
+    // neu vereinigen (nicht die verkleinerte 100-%-Fläche, sonst entstehen an den Kanten winzige Krümel)
+    let gesamt = G.vereinige(ring.concat(nameForm, ...extra));
+    if (cfg.glaetten > 0) gesamt = G.versatz(G.versatz(gesamt, cfg.glaetten), -cfg.glaetten);
+    return { ...k, ring, nameForm, bruecken, motive, gesamt };
+  };
+  const zuDuenn = x => x.motive.some(m => m.form && (m.vRing < cfg.minVerbindung - 1e-6 || (m.haupt && m.vName < cfg.minVerbindung - 1e-6)));
+  let k = verkleinert(baue100({ font, teileDaten, name, motiv, cfg: c100 }));
+  // Reicht es trotzdem nicht: dort fester andocken – erst nur ganz nah an der gewohnten Lage suchen, sonst neu.
+  if (f < 1 && zuDuenn(k)) {
+    const streng = { ...c100, minVerbindung: echt(cfg.minVerbindung), zielVerbindung: Math.max(cfg.zielVerbindung, echt(cfg.minVerbindung)) };
+    const k2 = verkleinert(baue100({ font, teileDaten, name, motiv, cfg: streng, vorlage: k.wahl }));
+    if (!zuDuenn(k2) && k2.motive.every(m => m.form)) k = k2;
   }
-  return neu;
+  const { ring, nameForm, bruecken, motive, gesamt } = k;
+  const nb = G.grenzen(nameForm);
+  const protokoll = [`Name ${nb.b.toFixed(1)} × ${nb.h.toFixed(1)} mm`, ...k.protokoll.slice(1)];
+  if (f < 1) protokoll.push(`Kugel ${Math.round(f * 100)} % – gleiche Anordnung wie bei 100 %, nur kleiner`);
+  const pruefung = pruefe({ gesamt, ring, nameForm, motive, cfg });
+  if (/\s/.test(name.trim())) pruefung.ok = false, pruefung.fehler.unshift('Mehrere Wörter – bitte je Name eine eigene Kugel (z. B. „Oma“ und „Opa“ einzeln)');
+  if (k.klein) pruefung.hinweise.push('Langer Name – Schrift wird recht klein');
+  return { name, motiv, cfg, ring, nameForm, bruecken, motive, gesamt, pruefung, protokoll, varSummen: k.varSummen };
 }
 
-export function baueKugel({ font, teileDaten: teileOriginal, name, motiv, einstellungen = {} }) {
-  const cfg = { ...STANDARD, ...einstellungen };
-  const f = Math.min(1.2, Math.max(0.5, cfg.groesse || 1));
-  for (const k of MITSKALIEREN) cfg[k] = STANDARD[k] * f;
-  cfg.abstandRing = Math.max(1.2, cfg.abstandRing); // Name nie zu dicht am Ring
-  const teileDaten = skaliereTeile(teileOriginal, f);
+// Kleine Hohlkehle zwischen Motiv und Ring/Namen, bis die Verbindung breit genug ist (nur an der Berührstelle,
+// nie über den Außenrand hinaus). Fast unsichtbar – die Anordnung bleibt genau gleich.
+function hohlkehle(motiv, ziel, minV, rand) {
+  let v = G.verbindung(motiv, ziel);
+  const kontakt = G.schneide(motiv, ziel);
+  if (!kontakt.length) return { form: motiv, v };
+  const kb = G.grenzen(kontakt);
+  const kreis = [Array.from({ length: 180 }, (_, i) => [rand * Math.cos(i * Math.PI / 90), rand * Math.sin(i * Math.PI / 90)])];
+  for (let r = 0.1; r <= 0.8 + 1e-9 && v < minV; r += 0.1) {
+    const h = r * 3 + 0.5;
+    const box = [[[kb.x0 - h, kb.y0 - h], [kb.x1 + h, kb.y0 - h], [kb.x1 + h, kb.y1 + h], [kb.x0 - h, kb.y1 + h]]];
+    // nur Stücke, die wirklich an beiden hängen (sonst schweben kleine Krümel in engen Lücken)
+    const kehle = G.teile(G.schneide(G.schneide(G.schneide(G.versatz(motiv, r), G.versatz(ziel, r)), box), kreis))
+      .filter(t => G.schneide(t, motiv).length && G.schneide(t, ziel).length).flat();
+    const neu = G.vereinige(motiv.concat(kehle));
+    const nv = G.verbindung(neu, ziel);
+    if (nv >= minV) return { form: neu, v: nv };
+  }
+  return { form: motiv, v };
+}
+
+// Berechnung in 100 %. Finden Motive keinen Halt (sehr kurze Namen wie „Ev“, „Tia“ mit Glanzsternen),
+// wird der Name schrittweise etwas größer, bis die Motive ihn erreichen.
+function baue100(opt) {
+  let k = baue100roh(opt);
+  for (const mehr of STANDARD.nameNotfallGroesser) {
+    if (k.motive.every(m => m.form)) break;
+    const c = { ...opt.cfg, nameMaxHoehe: opt.cfg.nameMaxHoehe * mehr, nameMaxKern: opt.cfg.nameMaxKern * mehr };
+    const k2 = baue100roh({ ...opt, cfg: c });
+    if (k2.motive.filter(m => m.form).length > k.motive.filter(m => m.form).length) {
+      k = k2;
+      k.protokoll.push(`Name etwas größer (${Math.round(mehr * 100)} %), damit die Motive ihn erreichen`);
+    }
+  }
+  // Letzter Notfall (z. B. „Tia“): T/F doch mit dem Rest verbinden, damit überhaupt eine Kugel entsteht
+  if (!k.motive.every(m => m.form) && opt.cfg.ohneVerbindungNach.length) {
+    const k2 = baue100({ ...opt, cfg: { ...opt.cfg, ohneVerbindungNach: [], nurSchiebenNach: [] } });
+    if (k2.motive.filter(m => m.form).length > k.motive.filter(m => m.form).length) {
+      k = k2;
+      k.protokoll.push('Notfall: abgesetzter Buchstabe doch mit dem Rest verbunden');
+    }
+  }
+  return k;
+}
+
+// Berechnung in 100 % (Ring 98 mm). vorlage = frühere Anordnung, nur fein drumherum suchen.
+function baue100roh({ font, teileDaten, name, motiv, cfg, vorlage = null }) {
   const protokoll = [];
   const ring = ringForm(teileDaten);
   const innen = teileDaten.ring.innenRadius, aussen = teileDaten.ring.aussenRadius;
@@ -549,19 +627,43 @@ export function baueKugel({ font, teileDaten: teileOriginal, name, motiv, einste
   };
   const varSummen = [];
   const merke = e => { varSummen.push(`${e.vi ? 'B' : 'A'}${Math.round(e.k * 100)}:${Math.round(e.summe)}`); return e; };
-  // 1. beide Diagonalen in Originalgröße
-  let wahl = merke(anordnen(0, 1));
-  { const e = merke(anordnen(1, 1, wahl.summe < 1000 ? wahl.summe : Infinity)); if (e.summe < wahl.summe) wahl = e; }
-  // 2. bei der besseren Diagonale: alle Motive gemeinsam etwas kleiner/größer probieren (max. ± 10 %)
-  for (const k of SUCHE.feinGroesse) {
-    const basis = wahl;
-    const e = merke(anordnen(basis.vi, k, basis.summe < 1000 ? basis.summe : Infinity, basis.summe < 1000 ? basis : null));
-    if (e.summe < wahl.summe) wahl = e;
+  let wahl = null;
+  // 0. Vorlage (gleiche Kugel, nur strengere Mindestmaße): fein um die gewohnte Lage suchen
+  if (vorlage) {
+    const alt = cfg.suche;
+    cfg.suche = vorlage.suche;
+    const e = merke(anordnen(vorlage.vi, vorlage.k, Infinity, vorlage));
+    e.suche = cfg.suche;
+    cfg.suche = alt;
+    if (e.summe < 1000) wahl = e;
   }
-  // 3. Notfall: passt gar nichts, beide Diagonalen mit +10 %
-  if (wahl.summe >= 1000) for (const vi of [0, 1]) {
-    const e = merke(anordnen(vi, SUCHE.notGroesse));
-    if (e.summe < wahl.summe) wahl = e;
+  if (!wahl) {
+    // 1. beide Diagonalen in Originalgröße
+    wahl = merke(anordnen(0, 1));
+    { const e = merke(anordnen(1, 1, wahl.summe < 1000 ? wahl.summe : Infinity)); if (e.summe < wahl.summe) wahl = e; }
+    // 2. bei der besseren Diagonale: alle Motive gemeinsam etwas kleiner/größer probieren (max. ± 10 %)
+    for (const k of SUCHE.feinGroesse) {
+      const basis = wahl;
+      const e = merke(anordnen(basis.vi, k, basis.summe < 1000 ? basis.summe : Infinity, basis.summe < 1000 ? basis : null));
+      if (e.summe < wahl.summe) wahl = e;
+    }
+    // 3. Notfall: passt gar nichts, beide Diagonalen mit +10 %
+    if (wahl.summe >= 1000) for (const vi of [0, 1]) {
+      const e = merke(anordnen(vi, SUCHE.notGroesse));
+      if (e.summe < wahl.summe) wahl = e;
+    }
+    // 4. Notfall: weiter entlang des Rings und weiter nach innen suchen (kurze, hohe Namen wie „Ivy“)
+    if (wahl.summe >= 1000) {
+      const alt = cfg.suche;
+      cfg.suche = { ...SUCHE, ...SUCHE.notfall };
+      for (const k of [1, SUCHE.notGroesse]) for (const vi of [0, 1]) {
+        if (wahl.summe < 1000) break;
+        const e = merke(anordnen(vi, k));
+        e.suche = cfg.suche;
+        if (e.summe < wahl.summe) wahl = e;
+      }
+      cfg.suche = alt;
+    }
   }
   const motive = wahl.m;
   const h = motive.find(m => m.haupt && m.form);
@@ -572,11 +674,7 @@ export function baueKugel({ font, teileDaten: teileOriginal, name, motiv, einste
   let gesamt = G.vereinige(ring.concat(nameForm, ...motive.filter(m => m.form).map(m => m.form)));
   if (cfg.glaetten > 0) gesamt = G.versatz(G.versatz(gesamt, cfg.glaetten), -cfg.glaetten);
 
-  const pruefung = pruefe({ gesamt, ring, nameForm, motive, cfg });
-  // Mehrere Wörter (z. B. „Oma & Opa“): lassen sich nicht sauber verbinden -> je Name eine eigene Kugel
-  if (/\s/.test(name.trim())) pruefung.ok = false, pruefung.fehler.unshift('Mehrere Wörter – bitte je Name eine eigene Kugel (z. B. „Oma“ und „Opa“ einzeln)');
-  if (klein) pruefung.hinweise.push('Langer Name – Schrift wird recht klein');
-  return { name, motiv, cfg, ring, nameForm, bruecken: n.bruecken, motive, gesamt, pruefung, protokoll, varSummen };
+  return { ring, nameForm, bruecken: n.bruecken, motive, gesamt, protokoll, varSummen, wahl, klein };
 }
 
 // ---------- Prüfung ----------

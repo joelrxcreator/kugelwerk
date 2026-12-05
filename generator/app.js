@@ -1,11 +1,11 @@
 // Bedienoberfläche des 3D-Generators.
 // Aufruf aus dem Backoffice: generator/?titel=Drucker%201&kugeln=[{"nr":"#07","name":"Emma","motiv":"herzen"}]
 
-import { schriftLaden, schriftSpeichern } from './js/schrift.js?v=7';
-import { baueKugel } from './js/kugel.js?v=7';
-import { vorschauSvg } from './js/vorschau.js?v=7';
-import { platte3mf, stl } from './js/export.js?v=7';
-import { MOTIVE, STANDARD } from './js/einstellungen.js?v=7';
+import { schriftLaden, schriftSpeichern } from './js/schrift.js?v=8';
+import { baueKugel } from './js/kugel.js?v=8';
+import { vorschauSvg } from './js/vorschau.js?v=8';
+import { platte3mf, stl } from './js/export.js?v=8';
+import { MOTIVE, STANDARD } from './js/einstellungen.js?v=8';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -96,7 +96,7 @@ function eingabe(e) {
 }
 
 // ---------- Berechnen (parallel im Hintergrund, eine Kugel pro Rechner) ----------
-const VERSION = 7;
+const VERSION = 8;
 const schluessel = k => `${k.name.trim()}|${k.motiv}|${zustand.groesse}`;
 let rechner = [];           // { w, frei }
 const unterwegs = new Map(); // schluessel -> true
