@@ -335,8 +335,8 @@
     const today = all.filter(o => !o.pickup_later), later = all.filter(o => o.pickup_later);
     const nLater = later.reduce((a, o) => a + o.items.filter(i => i.status === 'wartet').length, 0);
     return (today.length ? today.map(queueCard).join('') : `<div class="empty">Keine wartenden Kugeln${later.length ? ' für heute' : ''}. Neue Bestellungen erscheinen hier automatisch – mit Ton.</div>`)
-      + (later.length ? `<button class="sub-head later-head ${S.showLater ? 'open' : ''}" id="tglLater">${I('chevronRight')} Abholung ${esc(laterLbl(later[0]))} (${nLater} ${nLater === 1 ? 'Kugel' : 'Kugeln'})</button>
-        ${S.showLater ? `<p class="later-hint">Zählen nicht zur heutigen Wartezeit. Drucken, wenn Zeit ist – spätestens am Abholtag rücken sie automatisch nach vorne.</p>` + later.map(queueCard).join('') : ''}` : '');
+      + (later.length ? `<button class="sub-head later-head ${S.showLater ? 'open' : ''}" id="tglLater">${I('chevronRight')} Für später · Abholung ${esc(laterLbl(later[0]))} (${nLater} ${nLater === 1 ? 'Kugel' : 'Kugeln'})</button>
+        ${S.showLater ? `<p class="later-hint">Hinten angestellt – zählen nicht zur heutigen Wartezeit. Erst die Bestellungen für heute drucken, diese dann, wenn Zeit ist. Am Abholtag rücken sie automatisch nach vorne.</p>` + later.map(queueCard).join('') : ''}` : '');
   }
   function queueCard(o) {
     return `<article class="ocard ${S.fresh.has(o.id) ? 'new' : ''} ${o.pickup_later ? 'later' : ''}">

@@ -319,6 +319,9 @@ canvas.confetti { position: fixed; inset: 0; pointer-events: none; z-index: 90; 
 .wc-eta { text-align: right; padding-left: 14px; border-left: 1px solid var(--line); }
 .wc-eta small { justify-content: flex-end; }
 .wc-eta b { font-size: 18px; color: var(--ink); }
+.wc-alt { grid-column: 1 / -1; display: flex; gap: 10px; align-items: flex-start; padding-top: 10px; border-top: 1px solid var(--line); text-align: left; font-size: 13.5px; color: var(--ink-2); line-height: 1.35; }
+.wc-alt .ico { width: 18px; height: 18px; flex: none; color: var(--beige-2); margin-top: 1px; }
+.wc-alt b { display: block; font-size: 14.5px; font-weight: 700; letter-spacing: 0; color: var(--accent); margin: 0 0 1px; white-space: normal; }
 .live-dot { width: 7px; height: 7px; margin-top: -2px; border-radius: 50%; background: var(--pine); box-shadow: 0 0 0 3px var(--pine-tint); animation: pulse 1.8s ease-in-out infinite; }
 .wait-note { margin: 7px auto 0; max-width: 420px; text-align: center; font-size: 13px; color: var(--ink-3); }
 .dock-eta { color: var(--pine); }

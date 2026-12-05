@@ -20,6 +20,7 @@
     if (short) return `${tomorrow ? 'morgen' : wd} ab ${hhmm(ts)}`;
     return tomorrow ? `morgen (${wd}) ab ${hhmm(ts)} Uhr` : `${wd} ab ${hhmm(ts)} Uhr`;
   };
+  const spanTxt = (from, until) => until ? `${hhmm(from)}–${hhmm(until)} Uhr` : `ab ${hhmm(from)} Uhr`;
   const minsUntil = d => Math.max(0, Math.round((new Date(d) - Date.now()) / 60000));
   const nr = n => '#' + String(n).padStart(2, '0');
   const NAME_OK = /^[A-Za-zÀ-ÖØ-öø-ÿĀ-žẞ' .&-]*$/;
@@ -137,7 +138,7 @@
     if (onlyLater()) {
       el.innerHTML = `<div class="wait-card later">
           <div class="wc-main"><small><span class="live-dot"></span>Heute ausgebucht</small><b>Abholung ${laterTxt(i.next_open, { short: true }).startsWith('morgen') ? 'morgen' : esc(weekday(i.next_open))}</b></div>
-          <div class="wc-eta"><small>${esc(weekday(i.next_open))}</small><b class="num">ab ${hhmm(i.next_open)}</b></div>
+          <div class="wc-eta"><small>${esc(weekday(i.next_open))}</small><b class="num">${i.next_close ? `${hhmm(i.next_open)}–${hhmm(i.next_close)}` : `ab ${hhmm(i.next_open)}`}</b></div>
         </div>
         <p class="wait-note">Wegen vieler Bestellungen schaffen wir heute bis Marktende keine weiteren Kugeln. Du kannst trotzdem jetzt bestellen und bezahlen – deine Kugel liegt ${esc(laterTxt(i.next_open))} am Stand für dich bereit.</p>`;
       return;
@@ -146,8 +147,9 @@
     el.innerHTML = `<div class="wait-card">
         <div class="wc-main"><small><span class="live-dot"></span>Aktuelle Wartezeit</small><b class="num">ca. ${i.wait_minutes} Min.</b></div>
         <div class="wc-eta"><small>Abholbereit</small><b class="num">gegen ${hhmm(eta)}</b></div>
+        ${i.next_day ? `<div class="wc-alt">${I('gift')}<span><b>Oder heute bestellen, ${laterTxt(i.next_open, { short: true }).startsWith('morgen') ? 'morgen' : esc(weekday(i.next_open))} abholen</b>${esc(weekday(i.next_open))} ${spanTxt(i.next_open, i.next_close)} · wählst du beim Bestellen</span></div>` : ''}
       </div>
-      <p class="wait-note">Live – zählt ab dem Bezahlen. Bei mehreren Kugeln siehst du unten die genaue Zeit.${i.next_day ? ` Keine Zeit zu warten? Du kannst deine Kugel auch ${esc(laterTxt(i.next_open))} abholen – das wählst du gleich beim Bestellen.` : ''}</p>`;
+      <p class="wait-note">Live – zählt ab dem Bezahlen. Bei mehreren Kugeln siehst du unten die genaue Zeit.</p>`;
   }
   let etaT, etaSeq = 0;
   let dockEtaKey = '';
@@ -467,7 +469,7 @@
         box.innerHTML = `<div class="eyebrow" style="margin:0 2px 8px">Wann holst du ab?</div>
           <div class="pick" role="radiogroup" aria-label="Abholung">
             <button class="pick-opt" role="radio" data-next="0" ${e.too_late ? 'disabled' : ''}>${I('clock')}<span><b>Heute</b><small>${e.too_late ? 'heute leider ausgebucht' : `fertig ca. ${hhmm(e.eta)} Uhr`}</small></span></button>
-            <button class="pick-opt" role="radio" data-next="1">${I('gift')}<span><b>${laterTxt(e.next_open, { short: true }).startsWith('morgen') ? 'Morgen' : esc(weekday(e.next_open))}</b><small>${esc(weekday(e.next_open))} ab ${hhmm(e.next_open)} Uhr</small></span></button>
+            <button class="pick-opt" role="radio" data-next="1">${I('gift')}<span><b>${laterTxt(e.next_open, { short: true }).startsWith('morgen') ? 'Morgen' : esc(weekday(e.next_open))}</b><small>${esc(weekday(e.next_open))} ${spanTxt(e.next_open, e.next_close)}</small></span></button>
           </div>
           ${e.too_late ? `<p class="pick-note">Wegen vieler Bestellungen wird es heute bis Marktende nicht mehr fertig – du kannst deine ${n === 1 ? 'Kugel' : 'Kugeln'} aber ${esc(laterTxt(e.next_open))} abholen.</p>`
             : `<p class="pick-note">Keine Zeit zu warten? Wähle „${laterTxt(e.next_open, { short: true }).startsWith('morgen') ? 'Morgen' : esc(weekday(e.next_open))}“ – wir drucken in Ruhe und du holst sie dann ab.</p>`}`;
@@ -617,7 +619,7 @@
         <button class="btn" id="scanBtn">${I('scan')} QR-Code hier scannen</button>
         <button class="btn secondary" id="codeBtn">${I('keypad')} Code eintippen</button>
       </div>
-      ${o.pickup_later ? `<div class="later-box">${I('gift')}<span><b>Abholung ${esc(laterTxt(o.pickup_from))}</b>Wir drucken deine ${o.items.length === 1 ? 'Kugel' : 'Kugeln'} bis dahin – du holst sie einfach am Stand ab.</span></div>` : ''}
+      ${o.pickup_later ? `<div class="later-box">${I('gift')}<span><b>Abholung ${o.pickup_until ? esc(laterTxt(o.pickup_from).replace(/ ab .*/, '')) : esc(laterTxt(o.pickup_from))}</b>${o.pickup_until ? `Zwischen ${hhmm(o.pickup_from)} und ${hhmm(o.pickup_until)} Uhr am Stand – spätestens bis ${hhmm(o.pickup_until)} Uhr, dann endet der Markt. ` : ''}Wir drucken deine ${o.items.length === 1 ? 'Kugel' : 'Kugeln'} bis dahin.</span></div>` : ''}
       <div class="pay-meta">${I('clock')} Für dich reserviert – noch ${minsUntil(o.expires_at)} Min.</div>
       <div class="section-title" style="margin-top:28px"><h2 style="font-size:24px">Deine Bestellung</h2><button class="btn ghost small" id="editBtn" style="margin-right:-12px">Ändern</button></div>
       ${itemsLines(o)}`;
@@ -654,7 +656,7 @@
         <div class="ticket-bottom"><div class="steps">${steps.map(([l, k]) => `<div class="step ${k < cur ? 'done' : k === cur ? 'now' : ''}"><span class="dot">${k < cur ? I('check') : ''}</span><span>${l}</span></div>`).join('')}</div></div>
       </div>
       <div class="status-card" id="statusCard">${statusCard(o, ph)}</div>
-      ${later ? `<div class="later-box">${I('info')}<span><b>Wichtig für ${esc(weekday(o.pickup_from))}</b>Merk dir deine Abholnummer <b class="num">${o.number ? nr(o.number) : ''}</b> – oder öffne einfach wieder diese Seite (gleiches Handy, gleicher Browser).</span></div>` : ''}
+      ${later ? `<div class="later-box">${I('info')}<span><b>Wichtig für ${esc(weekday(o.pickup_from))}</b>${o.pickup_until ? `Abholung ${spanTxt(o.pickup_from, o.pickup_until)} – bitte nicht später, dann endet der Markt. ` : ''}Merk dir deine Abholnummer <b class="num">${o.number ? nr(o.number) : ''}</b> – oder öffne einfach wieder diese Seite (gleiches Handy, gleicher Browser).</span></div>` : ''}
       <div class="section-title" style="margin-top:28px"><h2 style="font-size:24px">Deine Kugeln</h2><span>${eur(o.total)} · bezahlt</span></div>
       ${itemsLines(o)}
       <div class="charity-card">${I('heart')}<div><b>Danke für deine Unterstützung!</b><span>Der gesamte Gewinn wird für eine Mädchenstation in Kenia verwendet.</span></div></div>
@@ -669,8 +671,9 @@
       return `<div class="eta-row"><div class="tile"><small>Abholung ca.</small><b>${o.eta ? hhmm(o.eta) + ' Uhr' : '–'}</b></div>
         <div class="tile"><small>Noch etwa</small><b>${m != null ? (m <= 1 ? 'gleich' : m + ' Min.') : '–'}</b></div></div>`;
     };
-    const laterTiles = () => `<div class="eta-row"><div class="tile"><small>Abholung</small><b class="sm">${esc(weekday(o.pickup_from))}</b></div>
-        <div class="tile"><small>Ab</small><b>${hhmm(o.pickup_from)} Uhr</b></div></div>`;
+    const laterTiles = () => `<div class="eta-row">${o.pickup_until ? `<div class="tile"><small>${esc(weekday(o.pickup_from))} ab</small><b>${hhmm(o.pickup_from)} Uhr</b></div>
+        <div class="tile"><small>Spätestens</small><b>${hhmm(o.pickup_until)} Uhr</b></div></div>` : `<div class="tile"><small>Abholung</small><b class="sm">${esc(weekday(o.pickup_from))}</b></div>
+        <div class="tile"><small>Ab</small><b>${hhmm(o.pickup_from)} Uhr</b></div></div>`}`;
     if (o.pickup_later) {
       if (ph === 'queue') return `<div class="status-head"><div class="art">${queueArt()}</div><div>
           <h2>Für ${esc(laterTxt(o.pickup_from, { short: true }).split(' ab')[0])} eingeplant</h2><p>Wir drucken deine ${o.items.length > 1 ? 'Kugeln' : 'Kugel'} in Ruhe – ${esc(laterTxt(o.pickup_from))} liegt sie am Stand für dich bereit.</p></div></div>${laterTiles()}`;
