@@ -99,6 +99,21 @@
     });
   }
 
+  // ---------- Wartezeit-Rechner: wie lange dauert eine neue Bestellung mit 1–6 Kugeln? ----------
+  async function openWaitCalc() {
+    const n = Math.max(6, S.data.settings.max_per_plate || 4);
+    let rows;
+    try { rows = await Promise.all(Array.from({ length: n }, (_, k) => rpc('estimate', { p_count: k + 1 }))); }
+    catch (e) { toast('Konnte die Zeiten nicht laden.', true); return; }
+    const dur = m => m >= 60 ? `${Math.floor(m / 60)} Std. ${m % 60 ? (m % 60) + ' Min.' : ''}` : `${m} Min.`;
+    const html = `<span class="wc-sub">Wenn jetzt jemand bestellt und bezahlt – inkl. aller Bestellungen davor.</span>
+      <table class="wcalc"><thead><tr><th>Kugeln</th><th>Dauer</th><th>Abholbereit</th></tr></thead><tbody>${rows.map((r, k) => `<tr>
+        <td><b>${k + 1}</b></td>
+        ${r.too_late ? `<td colspan="2" class="late">${r.next_day ? `heute zu spät → ${esc(laterLbl({ pickup_from: r.next_open }))}` : 'heute nicht mehr machbar'}</td>`
+          : `<td><b>ca. ${dur(r.minutes)}</b></td><td>gegen ${hhmm(r.eta)} Uhr</td>`}</tr>`).join('')}</tbody></table>`;
+    dialog({ title: 'Wie lange dauert es?', text: html, ok: 'Schließen', cancel: null });
+  }
+
   // ---------- Hinweis für Kunden (erscheint oben auf der Bestellseite) ----------
   const NOTICE_PRESETS = [
     'Gerade ist sehr viel los – die Wartezeit ist länger als sonst. Danke für deine Geduld!',
@@ -248,7 +263,7 @@
     <header class="bar">
       <div class="title"><img class="bar-logo" src="img/mbg-logo.svg" alt="MBG Lohmar"><span>Namenskugeln <small>Backoffice</small></span></div>
       <div class="stat"><small>Heute</small><b>${d.stats.today_items} Kugeln · ${eur(d.stats.today_revenue)}</b></div>
-      <div class="stat"><small>Neue Wartezeit</small><b>ca. ${d.wait_minutes} Min.</b></div>
+      <button class="stat stat-btn" id="waitBtn" title="Wie lange dauert eine neue Bestellung? (1–6 Kugeln)"><small>Neue Wartezeit ${I('chevronRight')}</small><b>ca. ${d.wait_minutes} Min.</b></button>
       ${d.closing ? `<div class="stat"><small>Heute (bis ${hhmm(d.closing)} Uhr)</small><b class="${d.today_full ? 'danger' : ''}">${d.today_full ? (d.next_day ? 'voll – Neue für ' + wdShort(d.next_open) : 'ausgebucht') : 'noch frei'}</b></div>` : ''}
       <div class="spacer"></div>
       <button class="tbtn new-order" id="newBtn" title="Bestellung von Hand anlegen (z. B. vom Papier-Zettel)">${I('plus')} Bestellung</button>
@@ -340,7 +355,7 @@
   }
   function queueCard(o) {
     return `<article class="ocard ${S.fresh.has(o.id) ? 'new' : ''} ${o.pickup_later ? 'later' : ''}">
-      <div class="ohead"><span class="ono">${ono(o)}</span>
+      <div class="ohead">${o.items.some(i => i.status === 'wartet') ? `<button class="ono ono-sel ${o.items.filter(i => i.status === 'wartet').every(i => S.sel.has(i.id)) ? 'on' : ''}" data-selall="${o.id}" title="Ganze Bestellung für die Platte auswählen">${ono(o)}</button>` : `<span class="ono">${ono(o)}</span>`}
         <div class="ometa"><b>bezahlt ${hhmm(o.paid_at)}</b> · ${o.item_count} ${o.item_count === 1 ? 'Kugel' : 'Kugeln'} · ${eur(o.total)}<br>${o.pickup_later ? `<span class="stchip st-later">Abholung ${esc(laterLbl(o))}</span>` : `Kunde sieht: fertig ca. ${hhmm(o.eta)}`}${o.paid_by === 'backoffice' ? ' · manuell angelegt/bezahlt' : o.paid_by === 'zettel' ? ' · Papier-Zettel' : ''}</div>
         <button class="btn secondary small" data-open="${o.id}" title="Alle Möglichkeiten zu dieser Bestellung">Details</button>
       </div>
@@ -430,6 +445,21 @@
     on('#sndBtn', () => { S.sound = !S.sound; store.set('kw.sound', S.sound); if (S.sound) chime(); render(); });
     on('#setBtn', openSettings);
     on('#noticeBtn', openNotice);
+    on('#waitBtn', openWaitCalc);
+    on('[data-selall]', el => {
+      const o = S.data.orders.find(x => x.id === el.dataset.selall); if (!o) return;
+      const ids = o.items.filter(i => i.status === 'wartet').map(i => i.id);
+      if (!ids.length) return;
+      const max = S.data.settings.max_per_plate || 4;
+      if (!S.userTouchedSel) S.sel.clear();                    // automatische Auswahl ersetzen: nur diese Bestellung
+      if (S.userTouchedSel && ids.every(id => S.sel.has(id))) ids.forEach(id => S.sel.delete(id));
+      else {
+        const fehlt = ids.filter(id => !S.sel.has(id));
+        if (S.sel.size + fehlt.length > max) { toast(`Passt nicht – maximal ${max} Kugeln pro Platte (${S.sel.size} schon gewählt).`, true); return; }
+        fehlt.forEach(id => S.sel.add(id));
+      }
+      S.userTouchedSel = true; render();
+    });
     on('#newBtn', () => openNewOrder());
     on('#tglDone', () => { S.showDone = !S.showDone; render(); });
     on('#tglLater', () => { S.showLater = !S.showLater; render(); });

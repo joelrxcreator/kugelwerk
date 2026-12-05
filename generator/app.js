@@ -4,7 +4,7 @@
 import { schriftLaden, schriftSpeichern } from './js/schrift.js?v=8';
 import { baueKugel } from './js/kugel.js?v=8';
 import { vorschauSvg } from './js/vorschau.js?v=8';
-import { platte3mf, stl } from './js/export.js?v=8';
+import { platte3mf, stl } from './js/export.js?v=9';
 import { MOTIVE, STANDARD } from './js/einstellungen.js?v=8';
 
 const $ = s => document.querySelector(s);
@@ -81,7 +81,7 @@ function zeileListe() {
       <select data-motiv>${opt(k.motiv)}</select>
       <button class="weg" data-weg title="Entfernen" aria-label="Entfernen">×</button>
     </div>`).join('');
-  $('#plus').hidden = zustand.kugeln.length >= 4;
+  $('#plus').hidden = zustand.kugeln.length >= 9;
 }
 
 let timer;
@@ -197,7 +197,12 @@ function lade3mf() {
     return { titel: `${k.nr || '#' + (i + 1)} ${k.name.trim()}`, gesamt: e.gesamt, hoehe: zustand.hoehe };
   });
   const name = dateiName(zustand.titel || 'Platte') + '_' + kugeln.map(k => dateiName(k.titel.split(' ').slice(1).join(' '))).join('_');
-  speichern(platte3mf(kugeln), name + '.3mf', 'model/3mf');
+  try {
+    speichern(platte3mf(kugeln), name + '.3mf', 'model/3mf');
+    const h = $('#platteHinweis');
+    h.hidden = platte3mf.passt !== false;
+    if (!h.hidden) h.textContent = `${kugeln.length} Kugeln sind in dieser Größe zu groß für eine Platte. In Bambu Studio einmal „Anordnen“ drücken (Taste A) – oder oben die Größe etwas kleiner stellen.`;
+  } catch (e) { console.error(e); alert('Die 3MF-Datei konnte nicht erstellt werden: ' + e.message); }
 }
 
 function ladeStl(i) {
@@ -215,7 +220,7 @@ $('#zeilen').addEventListener('click', e => {
   zeileListe(); rechne();
 });
 $('#plus').addEventListener('click', () => {
-  if (zustand.kugeln.length >= 4) return;
+  if (zustand.kugeln.length >= 9) return;
   zustand.kugeln.push({ nr: '', name: '', motiv: zustand.kugeln.at(-1)?.motiv || 'schneeflocken' });
   zeileListe();
   $('#zeilen .zeile:last-child [data-name]').focus();

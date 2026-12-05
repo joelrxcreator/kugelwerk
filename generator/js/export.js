@@ -67,15 +67,33 @@ const xmlText = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').repl
 const CONTENT_TYPES = '<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>';
 const RELS = '<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>';
 
-// Positionen auf der Druckplatte (Mitte jeder Kugel), bis zu 4 Stück
+// Positionen auf der Druckplatte (Mitte jeder Kugel) – beliebig viele, im Raster mittig.
+// Es wird die Spalten-Anzahl gewählt, mit der alles am besten auf die Platte passt.
 export function plattenPositionen(anzahl, groessen, cfg = STANDARD) {
   const P = cfg.plattenGroesse, m = P / 2, g = cfg.plattenAbstand;
   const bx = Math.max(...groessen.map(s => s.b)) + g, by = Math.max(...groessen.map(s => s.h)) + g;
   if (anzahl === 1) return [[m, m]];
-  if (anzahl === 2) return [[m - bx / 2, m], [m + bx / 2, m]];
-  const pos = [[m - bx / 2, m + by / 2], [m + bx / 2, m + by / 2], [m - bx / 2, m - by / 2], [m + bx / 2, m - by / 2]];
-  if (anzahl === 3) pos[2] = [m, m - by / 2];
-  return pos.slice(0, anzahl);
+  let best = null;
+  for (let sp = 1; sp <= anzahl; sp++) {
+    const z = Math.ceil(anzahl / sp);
+    const ueber = Math.max(sp * bx - g - P, z * by - g - P, 0);   // wie weit es über die Platte ragt
+    const flaeche = Math.max(sp * bx, z * by);
+    if (!best || ueber < best.ueber - 1e-6 || (Math.abs(ueber - best.ueber) < 1e-6 && flaeche < best.flaeche)) best = { sp, z, ueber, flaeche };
+  }
+  const pos = [];
+  for (let i = 0; i < anzahl; i++) {
+    const r = Math.floor(i / best.sp);
+    const inReihe = Math.min(best.sp, anzahl - r * best.sp);           // letzte Reihe mittig
+    const c = i - r * best.sp;
+    pos.push([m + (c - (inReihe - 1) / 2) * bx, m + ((best.z - 1) / 2 - r) * by]);
+  }
+  return pos;
+}
+// passt alles auf die Platte? (sonst in Bambu Studio „Anordnen“ oder Größe kleiner)
+export function passtAufPlatte(groessen, cfg = STANDARD) {
+  const pos = plattenPositionen(groessen.length, groessen, cfg), P = cfg.plattenGroesse;
+  const bx = Math.max(...groessen.map(s => s.b)) / 2, by = Math.max(...groessen.map(s => s.h)) / 2;
+  return pos.every(([x, y]) => x - bx >= 0 && x + bx <= P && y - by >= 0 && y + by <= P);
 }
 
 // kugeln: [{ titel, gesamt (Form), hoehe }]
@@ -86,6 +104,7 @@ export function platte3mf(kugeln, cfg = STANDARD) {
     return { ...k, druck: G.verschiebe(druck, -b.cx, -b.cy), b };
   });
   const pos = plattenPositionen(gedreht.length, gedreht.map(k => k.b), cfg);
+  platte3mf.passt = passtAufPlatte(gedreht.map(k => k.b), cfg);
   const objekte = gedreht.map((k, i) => ({ name: k.titel, netz: hochziehen(k.druck, k.hoehe), x: pos[i][0], y: pos[i][1] }));
   const enc = new TextEncoder();
   return zip([
