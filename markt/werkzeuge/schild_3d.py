@@ -9,7 +9,7 @@
    Alles ohne Stützmaterial druckbar. Front + Rückwand werden von oben eingeschoben, Deckel steckt oben drauf.
    Fuß (Oliv): Gehäuse hineindrücken (Klemmrippen, Rand hinten 16 mm) -> 10° nach hinten geneigt, Stütze hinten.
    Spiel 0,2 mm pro Seite, Außenkanten gefast.
-2) Kassen-Karte (1,6 mm Weiß + 0,4 mm Oliv oben) mit dem Kassen-QR – nur wenn der Code übergeben wird (NIE ins Repo!).
+2) Kassen-Karte (1,2 mm Weiß + 0,4 mm Oliv oben) mit dem Kassen-QR – nur wenn der Code übergeben wird (NIE ins Repo!).
 3) Leucht-Schale für die Kassen-Karte (Oliv): liegt flach, Karte wird oben in die Nut geschoben, Lichterkette darunter.
 
 Aufruf:  python3 markt/werkzeuge/schild_3d.py [ausgabe-ordner] [kassen-code]
@@ -413,7 +413,7 @@ def front_teile(schrift_b, schrift_sb):
 
 # ------------------------------------------------------------------ Kassen-Karte + Ständer
 K_B, K_H = 72.0, 98.0              # Karte
-K_WEISS = 1.6                      # weiße Platte, durchgehend (etwas dicker als die Leuchtschild-Front -> leuchtet sanfter)
+K_WEISS = WEISS_DICKE              # weiße Platte, durchgehend, so dünn wie die Leuchtschild-Front (1,2 mm)
 K_OLIV = 0.4                       # Oliv nur oben drauf (2 Schichten) -> nur ein Farbwechsel
 K_D = K_WEISS + K_OLIV
 
