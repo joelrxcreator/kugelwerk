@@ -22,7 +22,7 @@ from svglib.svglib import svg2rlg
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 SHOP = 'https://joelrxcreator.github.io/kugelwerk/'
-PREIS_EINZEL, PREIS_MENGE, MENGE_AB = '4,50', '3,50', 3   # wie in den Backoffice-Einstellungen
+PREIS_EINZEL, PREIS_MENGE, MENGE_AB = '4', '3', 3   # wie in den Backoffice-Einstellungen
 KUGELN_PRO_ZETTEL = 4
 
 OLIV = HexColor('#4c4e34')
