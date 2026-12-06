@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Wartezeit · Kasse · Namenskugeln</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#fffbf3">
+  <link rel="icon" href="img/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/base.css?v=10">
+  <style>
+    html, body { height: 100%; }
+    body { background: var(--bg); color: var(--ink); margin: 0; -webkit-user-select: none; user-select: none; }
+    .page { min-height: 100%; box-sizing: border-box; padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); display: flex; flex-direction: column; gap: 12px; }
+    .head { display: flex; align-items: center; gap: 12px; }
+    .head img { height: 34px; }
+    .head h1 { font-family: var(--display); font-weight: 400; font-size: 28px; color: var(--accent); -webkit-text-stroke: .4px currentColor; line-height: 1; margin: 0; }
+    .head .live { margin-left: auto; display: flex; align-items: center; gap: 7px; font-family: var(--sub); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); white-space: nowrap; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: #5e7a43; box-shadow: 0 0 0 3px rgb(94 122 67 / .18); animation: puls 2s ease-in-out infinite; }
+    .dot.off { background: #b3261e; box-shadow: 0 0 0 3px rgb(179 38 30 / .18); animation: none; }
+    @keyframes puls { 50% { opacity: .35; } }
+    .banner { padding: 10px 14px; border-radius: var(--r-md); background: #fff4e0; color: #7a4f00; font-weight: 700; font-size: 15px; box-shadow: inset 0 0 0 1px rgb(154 91 0 / .25); }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; flex: 1; align-content: start; }
+    @media (orientation: landscape) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (min-width: 900px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    .card { background: var(--surface); border-radius: var(--r-md); box-shadow: var(--shadow-1), inset 0 0 0 1px var(--line); padding: 12px 14px; display: grid; gap: 2px; }
+    .card .n { font-family: var(--sub); font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); display: flex; justify-content: space-between; gap: 8px; }
+    .card .n span:last-child { letter-spacing: 0; text-transform: none; font-size: 14px; color: var(--accent); }
+    .card .dur { font-size: clamp(22px, 7vw, 30px); font-weight: 800; letter-spacing: -.02em; color: var(--accent); line-height: 1.15; }
+    .card .eta { font-size: 15px; color: var(--ink-2); }
+    .card .eta b { color: var(--ink); }
+    .card.late { background: var(--beige); box-shadow: none; }
+    .card.late .dur { font-size: 20px; line-height: 1.25; padding-top: 4px; white-space: normal; }
+    .foot { font-size: 13px; color: var(--ink-2); text-align: center; }
+    .card .dur { white-space: nowrap; }
+    @media (orientation: landscape) and (max-height: 500px) {
+      .page { gap: 8px; padding-top: max(8px, env(safe-area-inset-top)); padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+      .head img { height: 26px; } .head h1 { font-size: 22px; }
+      .grid { gap: 8px; }
+      .card { padding: 8px 12px; }
+      .card .dur { font-size: 26px; }
+      .card .eta { font-size: 14px; }
+      .card.late .dur { font-size: 16px; white-space: normal; }
+      .foot { font-size: 11.5px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="head">
+      <img src="img/mbg-logo.svg" alt="MBG Lohmar">
+      <h1>Wie lange dauert's?</h1>
+      <div class="live"><span class="dot" id="dot"></span><span id="stand">lädt …</span></div>
+    </div>
+    <div id="banner"></div>
+    <div class="grid" id="grid"></div>
+    <div class="foot">Ab Bezahlen gerechnet – inkl. aller Bestellungen davor. Aktualisiert sich alle 20 Sekunden von selbst.</div>
+  </div>
+
+  <script src="js/config.js?v=9"></script>
+  <script src="js/api.js?v=9"></script>
+  <script>
+  (function () {
+    const { rpc } = window.KW_API;
+    const $ = s => document.querySelector(s);
+    const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const TZ = 'Europe/Berlin';
+    const hhmm = d => new Date(d).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: TZ });
+    const eur = n => (+n || 0).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
+    const day = d => new Date(d).toLocaleDateString('de-DE', { timeZone: TZ });
+    const dur = m => m >= 120 ? `${Math.floor(m / 60)} Std. ${m % 60} Min.` : `${m} Min.`;
+    const later = ts => {
+      const tomorrow = day(ts) === day(Date.now() + 864e5);
+      const wd = new Date(ts).toLocaleDateString('de-DE', { weekday: 'long', timeZone: TZ });
+      return `${tomorrow ? 'Morgen' : wd} ab ${hhmm(ts)} Uhr`;
+    };
+    const N = 6;
+    let busy = false;
+
+    async function load() {
+      if (busy || document.visibilityState !== 'visible') return;
+      busy = true;
+      try {
+        const [info, ...est] = await Promise.all([rpc('public_info'), ...Array.from({ length: N }, (_, k) => rpc('estimate', { p_count: k + 1 }))]);
+        const price = n => n * (n >= info.bulk_from ? info.price_bulk : info.price_single);
+        $('#banner').innerHTML = !info.accepting ? '<div class="banner">Bestellungen sind gerade pausiert.</div>'
+          : info.sold_out ? '<div class="banner">Für heute ausgebucht – keine neuen Bestellungen mehr möglich.</div>' : '';
+        $('#grid').innerHTML = est.map((e, k) => {
+          const n = k + 1;
+          const head = `<div class="n"><span>${n} ${n === 1 ? 'Kugel' : 'Kugeln'}</span><span>${eur(price(n))}</span></div>`;
+          if (e.too_late) return `<div class="card late">${head}<div class="dur">${e.next_day ? `Heute zu spät → ${esc(later(e.next_open))}` : 'Heute nicht mehr machbar'}</div></div>`;
+          return `<div class="card">${head}<div class="dur">ca. ${dur(e.minutes)}</div><div class="eta">abholbereit gegen <b>${hhmm(e.eta)} Uhr</b></div></div>`;
+        }).join('');
+        $('#dot').classList.remove('off');
+        $('#stand').textContent = 'Live · ' + new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: TZ });
+      } catch (e) {
+        $('#dot').classList.add('off');
+        $('#stand').textContent = 'Keine Verbindung – versuche erneut …';
+      } finally { busy = false; }
+    }
+
+    // Bildschirm anlassen (wenn das Handy es kann)
+    let lock = null;
+    async function wake() { try { if ('wakeLock' in navigator && !lock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } } catch (e) { } }
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { load(); wake(); } });
+    document.addEventListener('click', wake);
+    load(); wake();
+    setInterval(load, 20000);
+  })();
+  </script>
+</body>
+</html>

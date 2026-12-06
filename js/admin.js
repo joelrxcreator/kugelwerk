@@ -471,11 +471,11 @@
       if (!ids.length) return;
       const max = S.data.settings.max_per_plate || 4;
       if (!S.userTouchedSel) S.sel.clear();                    // automatische Auswahl ersetzen: nur diese Bestellung
-      if (S.userTouchedSel && ids.every(id => S.sel.has(id))) ids.forEach(id => S.sel.delete(id));
+      if (ids.some(id => S.sel.has(id))) ids.forEach(id => S.sel.delete(id));   // schon (teilweise) gewählt -> alle abwählen
       else {
-        const fehlt = ids.filter(id => !S.sel.has(id));
-        if (S.sel.size + fehlt.length > max) { toast(`Passt nicht – maximal ${max} Kugeln pro Platte (${S.sel.size} schon gewählt).`, true); return; }
-        fehlt.forEach(id => S.sel.add(id));
+        const platz = Math.max(0, max - S.sel.size), neu = ids.slice(0, platz);
+        neu.forEach(id => S.sel.add(id));
+        if (neu.length < ids.length) toast(neu.length ? `Nur ${neu.length} von ${ids.length} passen noch auf die Platte (max. ${max}). Nochmal tippen = abwählen.` : `Platte ist voll (max. ${max}). Erst andere abwählen.`, true);
       }
       S.userTouchedSel = true; render();
     });
