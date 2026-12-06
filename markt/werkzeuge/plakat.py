@@ -95,7 +95,7 @@ def foto(c, x, y, w, h, r):
 
 def plakat(c, pe, pm, ab):
     cx = PW / 2
-    c.setFillColor(CREME); c.rect(0, 0, PW, PH, stroke=0, fill=1)
+    c.setFillColor(white); c.rect(0, 0, PW, PH, stroke=0, fill=1)
 
     # ---------------- obere Hälfte: Logo, Überschrift, Motive (kein Foto – die echten Kugeln hängen daneben am Baum)
     bz.logo(c, M, Y(12 + 13), 13 * mm)
@@ -115,7 +115,7 @@ def plakat(c, pe, pm, ab):
     mp = (PW - 2 * M) / 5
     for i, (_, label, teile) in enumerate(bz.MOTIVE):
         mx = M + mp * i + mp / 2
-        c.setFillColor(white); c.setStrokeColor(BEIGE); c.setLineWidth(1.2)
+        c.setFillColor(BEIGE_HELL); c.setStrokeColor(BEIGE); c.setLineWidth(1.2)
         c.circle(mx, Y(ym + 26), 20 * mm, stroke=1, fill=1)
         bz.motiv(c, teile[0], mx, Y(ym + 26), 24 * mm)
         bz.text(c, label, mx, Y(ym + 58), 'Josefin-SemiBold', 17, OLIV, 'c')
@@ -123,7 +123,7 @@ def plakat(c, pe, pm, ab):
     # ---------------- untere Hälfte
     oben = (PH - NAHT + FREI) / mm          # mm von oben, wo die untere Hälfte anfängt
     # Preis (links) + Spende (rechts) in einer Reihe
-    bx, bw = M, 120 * mm
+    bx, bw = M, 112 * mm
     bh = 58 * mm; by = Y(oben + 58)
     runde_box(c, bx, by, bw, bh, 5 * mm, OLIV)
     bz.text(c, '%s €' % pe, bx + bw / 2, by + 25 * mm, 'Josefin-Bold', 84, white, 'c')
@@ -132,17 +132,23 @@ def plakat(c, pe, pm, ab):
     c.line(bx + 12 * mm, by + 11.5 * mm, bx + bw - 12 * mm, by + 11.5 * mm)
     bz.text(c, 'ab %d Kugeln nur %s € je Kugel' % (ab, pm), bx + bw / 2, by + 5 * mm, 'Josefin-Bold', 15, white, 'c')
 
-    sx = bx + bw + 8 * mm; sw = PW - M - sx
-    runde_box(c, sx, by, sw, bh, 5 * mm, BEIGE_HELL, BEIGE)
-    herz(c, sx + sw / 2, by + bh - 10 * mm, 11 * mm, OLIV)
-    zeilen = [('Jeder Euro hilft:', 'Josefin-SemiBold', 14),
-              ('Der gesamte Gewinn', 'Josefin-Bold', 21),
-              ('geht an eine', 'Josefin-Bold', 21),
-              ('Mädchenstation in Kenia.', 'Josefin-Bold', 21)]
-    yy = by + bh - 24 * mm
-    for s, f, g in zeilen:
-        bz.text(c, s, sx + sw / 2, yy, f, passend(s, f, sw - 12 * mm, g), OLIV, 'c')
-        yy -= (6.5 if g < 20 else 8.5) * mm
+    # Pfeil Preis -> Spende
+    sx = bx + bw + 17 * mm; sw = PW - M - sx
+    ay = by + bh / 2
+    c.setFillColor(OLIV)
+    p = c.beginPath()
+    p.moveTo(bx + bw + 3 * mm, ay + 2.2 * mm); p.lineTo(sx - 8 * mm, ay + 2.2 * mm); p.lineTo(sx - 8 * mm, ay + 5.5 * mm)
+    p.lineTo(sx - 2.5 * mm, ay); p.lineTo(sx - 8 * mm, ay - 5.5 * mm); p.lineTo(sx - 8 * mm, ay - 2.2 * mm)
+    p.lineTo(bx + bw + 3 * mm, ay - 2.2 * mm); p.close(); c.drawPath(p, stroke=0, fill=1)
+    runde_box(c, sx, by, sw, bh, 5 * mm, BEIGE)
+    herz(c, sx + 15 * mm, by + bh - 13 * mm, 14 * mm, OLIV)
+    bz.text(c, 'DEIN KAUF HILFT', sx + 25 * mm, by + bh - 15.5 * mm, 'Josefin-Bold', 15, OLIV, 'l', 3)
+    zeilen = ['Der gesamte Gewinn', 'geht an eine', 'Mädchenstation in Kenia.']
+    g = min(passend(z, 'Josefin-Bold', sw - 14 * mm, 25) for z in zeilen)
+    yy = by + bh - 28 * mm
+    for z in zeilen:
+        bz.text(c, z, sx + 7 * mm, yy, 'Josefin-Bold', g, OLIV, 'l')
+        yy -= 9.5 * mm
 
     # So geht's – 3 Schritte
     ys = oben + 58 + 14
