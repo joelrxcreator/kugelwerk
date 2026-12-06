@@ -37,3 +37,7 @@ Z1–Z200, je 2 Zettel (A5) pro A4-Blatt quer. Ausdrucken, in der Mitte schneide
 4. Abholung: Kunde zeigt den Abholschein **Z17**. Den QR-Code darauf kann er scannen, um den Status zu sehen.
 
 Neu erzeugen: `python3 markt/werkzeuge/bestellzettel.py 1 200`
+
+## 4 · Plakat (A3)
+`plakat-2xA4.pdf`: 2 Seiten A4 quer drucken, Seite 1 (oben) an Seite 2 (unten) kleben – an der Naht steht nichts.
+`plakat-A3.pdf`: dasselbe als ein A3-Blatt. Neu erzeugen mit anderen Preisen: `python3 markt/werkzeuge/plakat.py 5 4 3` (Preis, Mengenpreis, ab Stück).

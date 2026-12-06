@@ -1,0 +1,213 @@
+#!/usr/bin/env python3
+"""Plakat A3 hoch für den Stand – als 2 x A4 quer (oben/unten zusammenkleben) und als 1 x A3.
+
+Aufruf:  python3 markt/werkzeuge/plakat.py [preis_einzel] [preis_menge] [menge_ab]   (Standard: 5 4 3)
+Ergebnis: markt/plakat-2xA4.pdf, markt/plakat-A3.pdf
+"""
+import io, math, os, sys
+
+from PIL import Image
+from reportlab.lib.colors import HexColor, white
+from reportlab.lib.pagesizes import A3, A4, landscape
+from reportlab.lib.units import mm
+from reportlab.lib.utils import ImageReader
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfgen import canvas
+
+sys.path.insert(0, os.path.dirname(__file__))
+import bestellzettel as bz  # Schriften, Logo, Motive, Farben
+
+REPO = bz.REPO
+OLIV, OLIV_HELL, BEIGE, BEIGE_HELL = bz.OLIV, bz.OLIV_HELL, bz.BEIGE, bz.BEIGE_HELL
+CREME = HexColor('#fffbf3')
+PW, PH = A3                      # 297 x 420 mm
+M = 12 * mm                      # Rand (Drucker druckt nicht bis zur Kante)
+NAHT = PH / 2                    # hier werden die beiden A4-Blätter aneinandergeklebt
+FREI = 9 * mm                    # um die Naht herum bleibt alles frei
+
+
+def Y(von_oben):                 # mm von oben -> PDF-Koordinate
+    return PH - von_oben * mm
+
+
+def breite(s, font, size, sperren=0):
+    return pdfmetrics.stringWidth(s, font, size) + sperren * max(0, len(s) - 1)
+
+
+def passend(s, font, max_w, max_size, sperren=0):
+    size = max_size
+    while breite(s, font, size, sperren) > max_w and size > 6:
+        size -= 0.5
+    return size
+
+
+def runde_box(c, x, y, w, h, r, farbe, rahmen=None):
+    c.setFillColor(farbe)
+    if rahmen:
+        c.setStrokeColor(rahmen); c.setLineWidth(1.2)
+    c.roundRect(x, y, w, h, r, stroke=1 if rahmen else 0, fill=1)
+
+
+def herz(c, cx, cy, s, farbe):
+    """Einfaches Herz (Linien-Icon-Stil, gefüllt), Größe s = Breite."""
+    c.saveState(); c.translate(cx, cy); c.scale(s / 24, s / 24)
+    p = c.beginPath()
+    p.moveTo(0, -9)
+    p.curveTo(-6, -4, -12, 0, -12, 5)
+    p.curveTo(-12, 9.5, -8.5, 12, -6, 12)
+    p.curveTo(-3, 12, -1, 10.5, 0, 8)
+    p.curveTo(1, 10.5, 3, 12, 6, 12)
+    p.curveTo(8.5, 12, 12, 9.5, 12, 5)
+    p.curveTo(12, 0, 6, -4, 0, -9)
+    p.close()
+    c.setFillColor(farbe); c.drawPath(p, stroke=0, fill=1)
+    c.restoreState()
+
+
+def uhr(c, cx, cy, r, farbe):
+    c.saveState(); c.setStrokeColor(farbe); c.setLineWidth(r * 0.18); c.setLineCap(1)
+    c.circle(cx, cy, r, stroke=1, fill=0)
+    c.line(cx, cy, cx, cy + r * 0.6); c.line(cx, cy, cx + r * 0.45, cy - r * 0.25)
+    c.restoreState()
+
+
+def nummer(c, cx, cy, r, n):
+    c.setFillColor(OLIV); c.circle(cx, cy, r, stroke=0, fill=1)
+    bz.text(c, str(n), cx, cy - r * 0.42, 'Josefin-Bold', r * 1.25, white, 'c')
+
+
+def foto(c, x, y, w, h, r):
+    """hero.jpg mittig zugeschnitten, mit runden Ecken."""
+    im = Image.open(os.path.join(REPO, 'img', 'hero.jpg')).convert('RGB')
+    iw, ih = im.size
+    ziel = w / h
+    if iw / ih > ziel:
+        nw = ih * ziel; box = ((iw - nw) / 2, 0, (iw + nw) / 2, ih)
+    else:
+        nh = iw / ziel; oben = (ih - nh) * 0.6; box = (0, oben, iw, oben + nh)
+    im = im.crop(tuple(int(round(v)) for v in box))
+    buf = io.BytesIO(); im.save(buf, 'JPEG', quality=90); buf.seek(0)
+    c.saveState()
+    p = c.beginPath(); p.roundRect(x, y, w, h, r); c.clipPath(p, stroke=0, fill=0)
+    c.drawImage(ImageReader(buf), x, y, w, h)
+    c.restoreState()
+
+
+def plakat(c, pe, pm, ab):
+    cx = PW / 2
+    c.setFillColor(CREME); c.rect(0, 0, PW, PH, stroke=0, fill=1)
+
+    # ---------------- obere Hälfte: Logo, Überschrift, Foto
+    bz.logo(c, M, Y(12 + 13), 13 * mm)
+    k = 'PERSONALISIERT  ·  3D-GEDRUCKT  ·  LIVE HIER AM STAND'
+    bz.text(c, k, cx, Y(38), 'Josefin-SemiBold', 13, OLIV_HELL, 'c', 2.2)
+    t1 = 'Weihnachtskugeln'
+    s1 = passend(t1, 'Italiana', PW - 2 * M - 10 * mm, 120)
+    bz.text(c, t1, cx, Y(70), 'Italiana', s1, OLIV, 'c')
+    # Pinselstrich hinter der Unterzeile
+    t2 = 'MIT DEINEM NAMEN'
+    s2 = 34; w2 = breite(t2, 'Josefin-Bold', s2, 5)
+    c.drawImage(os.path.join(REPO, 'img', 'brush.png'), cx - w2 / 2 - 10 * mm, Y(93), w2 + 20 * mm, 17 * mm, mask='auto')
+    bz.text(c, t2, cx, Y(86), 'Josefin-Bold', s2, OLIV, 'c', 5)
+    fh = Y(99) - (NAHT + FREI); fw = min(fh * 1.62, PW - 2 * M)   # Platz zwischen Unterzeile und Naht
+    foto(c, cx - fw / 2, NAHT + FREI, fw, fh, 6 * mm)
+
+    # ---------------- untere Hälfte
+    oben = (PH - NAHT + FREI) / mm          # mm von oben, wo die untere Hälfte anfängt
+    # Preis (links) + Spende (rechts) in einer Reihe
+    bx, bw = M, 120 * mm
+    bh = 54 * mm; by = Y(oben + 54)
+    runde_box(c, bx, by, bw, bh, 5 * mm, OLIV)
+    bz.text(c, '%s €' % pe, bx + bw / 2, by + 23 * mm, 'Josefin-Bold', 78, white, 'c')
+    bz.text(c, 'PRO KUGEL', bx + bw / 2, by + 15 * mm, 'Josefin-SemiBold', 14, BEIGE, 'c', 3)
+    c.setStrokeColor(HexColor('#6b6d52')); c.setLineWidth(0.8)
+    c.line(bx + 12 * mm, by + 11.5 * mm, bx + bw - 12 * mm, by + 11.5 * mm)
+    bz.text(c, 'ab %d Kugeln nur %s € je Kugel' % (ab, pm), bx + bw / 2, by + 5 * mm, 'Josefin-Bold', 15, white, 'c')
+
+    sx = bx + bw + 8 * mm; sw = PW - M - sx
+    runde_box(c, sx, by, sw, bh, 5 * mm, BEIGE_HELL, BEIGE)
+    herz(c, sx + sw / 2, by + bh - 10 * mm, 11 * mm, OLIV)
+    zeilen = [('Jeder Euro hilft:', 'Josefin-SemiBold', 14),
+              ('Der gesamte Gewinn', 'Josefin-Bold', 21),
+              ('geht an eine', 'Josefin-Bold', 21),
+              ('Mädchenstation in Kenia.', 'Josefin-Bold', 21)]
+    yy = by + bh - 24 * mm
+    for s, f, g in zeilen:
+        bz.text(c, s, sx + sw / 2, yy, f, passend(s, f, sw - 12 * mm, g), OLIV, 'c')
+        yy -= (6.5 if g < 20 else 8.5) * mm
+
+    # So geht's – 3 Schritte
+    ys = oben + 54 + 11
+    bz.text(c, 'SO GEHT ES', cx, Y(ys), 'Josefin-Bold', 15, OLIV_HELL, 'c', 4)
+    schritte = [
+        ('Bestellen', ['QR-Code scannen', 'oder Bestellzettel', 'ausfüllen']),
+        ('Bezahlen', ['an der Kasse –', 'bar oder mit Karte', '']),
+        ('Abholen', ['wir drucken live,', 'du holst deine Kugel', 'hier am Stand ab']),
+    ]
+    sp = (PW - 2 * M) / 3
+    for i, (titel, unter) in enumerate(schritte):
+        mx = M + sp * i + sp / 2
+        nummer(c, mx, Y(ys + 13), 7 * mm, i + 1)
+        bz.text(c, titel, mx, Y(ys + 29), 'Josefin-Bold', 24, OLIV, 'c')
+        for j, u in enumerate(unter):
+            bz.text(c, u, mx, Y(ys + 36 + j * 6), 'Josefin', 14, OLIV, 'c')
+        if i < 2:
+            c.setStrokeColor(BEIGE); c.setLineWidth(1.5)
+            c.line(M + sp * (i + 1) - 6 * mm, Y(ys + 13), M + sp * (i + 1) + 6 * mm, Y(ys + 13))
+
+    # Wartezeit (mittel)
+    yw = ys + 59
+    t = 'Druckzeit: ca. 20 Min. für 1 Kugel  ·  ca. 50 Min. für 4 Kugeln'
+    g = 15; w = breite(t, 'Josefin-SemiBold', g)
+    runde_box(c, cx - w / 2 - 16 * mm, Y(yw + 6), w + 26 * mm, 12 * mm, 6 * mm, white, BEIGE)
+    uhr(c, cx - w / 2 - 7 * mm, Y(yw), 3 * mm, OLIV)
+    bz.text(c, t, cx + 3 * mm, Y(yw + 1.8), 'Josefin-SemiBold', g, OLIV, 'c')
+
+    # Motive
+    ym = yw + 14
+    bz.text(c, 'WÄHLE DEIN MOTIV', cx, Y(ym), 'Josefin-Bold', 12, OLIV_HELL, 'c', 3)
+    mp = (PW - 2 * M - 20 * mm) / 5
+    for i, (_, label, teile) in enumerate(bz.MOTIVE):
+        mx = M + 10 * mm + mp * i + mp / 2
+        bz.motiv(c, teile[0], mx, Y(ym + 11), 13 * mm)
+        bz.text(c, label, mx, Y(ym + 23), 'Josefin-SemiBold', 12, OLIV, 'c')
+
+    # kleine Hinweise
+    hinweise = [
+        'Bei vielen Bestellungen kann es etwas länger dauern – die aktuelle Wartezeit siehst du nach dem Scannen.',
+        'Ein Name pro Kugel (bis 16 Zeichen) · Den Status deiner Bestellung siehst du live auf dem Handy.',
+    ]
+    for j, h in enumerate(hinweise):
+        bz.text(c, h, cx, Y(PH / mm - M / mm - 6 + j * 5.2), 'Josefin', passend(h, 'Josefin', PW - 2 * M, 10.5), OLIV_HELL, 'c')
+
+
+def main():
+    pe, pm, ab = (sys.argv[1:4] + ['5', '4', '3'][len(sys.argv[1:4]):])
+    ab = int(ab)
+    bz.schriften()
+    ziel = os.path.join(REPO, 'markt')
+
+    # 1 x A3
+    c = canvas.Canvas(os.path.join(ziel, 'plakat-A3.pdf'), pagesize=A3)
+    c.setTitle('Plakat Weihnachtskugeln (A3)')
+    plakat(c, pe, pm, ab); c.showPage(); c.save()
+
+    # 2 x A4 quer: Seite 1 = obere Hälfte, Seite 2 = untere Hälfte
+    c = canvas.Canvas(os.path.join(ziel, 'plakat-2xA4.pdf'), pagesize=landscape(A4))
+    c.setTitle('Plakat Weihnachtskugeln (2 x A4 zum Zusammenkleben)')
+    for haelfte in (0, 1):
+        c.saveState()
+        c.translate(0, -NAHT if haelfte == 0 else 0)
+        p = c.beginPath(); p.rect(0, NAHT if haelfte == 0 else 0, PW, NAHT); c.clipPath(p, stroke=0, fill=0)
+        plakat(c, pe, pm, ab)
+        c.restoreState()
+        # kleiner Hinweis in der Ecke, welche Seite oben/unten ist
+        bz.text(c, 'oben' if haelfte == 0 else 'unten', PW - 6 * mm, 5 * mm if haelfte == 0 else PH / 2 - 8 * mm,
+                'Josefin', 6, OLIV_HELL, 'r')
+        c.showPage()
+    c.save()
+    print('gespeichert: markt/plakat-A3.pdf, markt/plakat-2xA4.pdf')
+
+
+if __name__ == '__main__':
+    main()
