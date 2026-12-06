@@ -119,6 +119,8 @@ def plakat(c, pe, pm, ab):
         c.circle(mx, Y(ym + 26), 20 * mm, stroke=1, fill=1)
         bz.motiv(c, teile[0], mx, Y(ym + 26), 24 * mm)
         bz.text(c, label, mx, Y(ym + 58), 'Josefin-SemiBold', 17, OLIV, 'c')
+    bz.text(c, 'leicht & robust  ·  mit Öse zum Aufhängen  ·  jede Kugel ein Einzelstück', cx, Y(ym + 69),
+            'Josefin-SemiBold', 14, OLIV_HELL, 'c', 0.5)
 
     # ---------------- untere Hälfte
     oben = (PH - NAHT + FREI) / mm          # mm von oben, wo die untere Hälfte anfängt
@@ -155,9 +157,9 @@ def plakat(c, pe, pm, ab):
     ys = oben + 58 + 14
     bz.text(c, 'SO GEHT ES', cx, Y(ys), 'Josefin-Bold', 15, OLIV_HELL, 'c', 4)
     schritte = [
-        ('Bestellen', ['QR-Code scannen', 'oder Bestellzettel', 'ausfüllen']),
+        ('Bestellen', ['QR-Code scannen –', 'ohne App & Anmeldung –', 'oder Bestellzettel', 'ausfüllen']),
         ('Bezahlen', ['an der Kasse –', 'bar oder mit Karte', '']),
-        ('Abholen', ['wir drucken live,', 'du holst deine Kugel', 'hier am Stand ab']),
+        ('Abholen', ['Schau dich in Ruhe um –', 'dein Handy zeigt dir,', 'wann deine Kugel', 'fertig ist']),
     ]
     sp = (PW - 2 * M) / 3
     for i, (titel, unter) in enumerate(schritte):
@@ -171,7 +173,7 @@ def plakat(c, pe, pm, ab):
             c.line(M + sp * (i + 1) - 6 * mm, Y(ys + 13), M + sp * (i + 1) + 6 * mm, Y(ys + 13))
 
     # Wartezeit (mittel)
-    yw = ys + 66
+    yw = ys + 72
     t = 'Druckzeit: ca. 20 Min. für 1 Kugel  ·  ca. 50 Min. für 4 Kugeln'
     g = 15; w = breite(t, 'Josefin-SemiBold', g)
     runde_box(c, cx - w / 2 - 16 * mm, Y(yw + 6), w + 26 * mm, 12 * mm, 6 * mm, white, BEIGE)
@@ -183,6 +185,7 @@ def plakat(c, pe, pm, ab):
         'Bei vielen Bestellungen kann es etwas länger dauern – die aktuelle Wartezeit siehst du nach dem Scannen.',
         'Ein Name pro Kugel (bis 16 Zeichen) · Den Status deiner Bestellung siehst du live auf dem Handy.',
     ]
+    bz.text(c, 'Eine Aktion der MBG Lohmar', cx, Y(PH / mm - M / mm - 16), 'Josefin-SemiBold', 13, OLIV, 'c', 1)
     for j, h in enumerate(hinweise):
         bz.text(c, h, cx, Y(PH / mm - M / mm - 9 + j * 6), 'Josefin', passend(h, 'Josefin', PW - 2 * M, 12), OLIV_HELL, 'c')
 
