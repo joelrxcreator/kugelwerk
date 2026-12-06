@@ -114,6 +114,24 @@
     dialog({ title: 'Wie lange dauert es?', text: html, ok: 'Schließen', cancel: null });
   }
 
+  // ---------- Übersicht aller Markttage (nur lesen) ----------
+  async function openDays() {
+    let days;
+    try { days = await rpc('admin_days', { p_session: S.session }); }
+    catch (e) { toast('Konnte die Übersicht nicht laden.', true); return; }
+    days = days || [];
+    const dayName = d => new Date(d + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'long', day: '2-digit', month: '2-digit' });
+    const sum = k => days.reduce((a, d) => a + (+d[k] || 0), 0);
+    const motifs = d => Object.entries(d.motifs || {}).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${esc(label(k))} ${n}`).join(' · ');
+    const html = `<span class="wc-sub">Bezahlte Bestellungen je Tag – mit dem Preis, der beim Bestellen galt.</span>
+      ${days.length ? `<table class="wcalc"><thead><tr><th>Tag</th><th>Bestellungen</th><th>Kugeln</th><th>Umsatz</th></tr></thead><tbody>
+        ${days.map(d => `<tr><td><b>${esc(dayName(d.day))}</b></td><td>${d.orders}</td><td>${d.items}</td><td><b>${eur(+d.revenue)}</b></td></tr>
+          <tr class="sub"><td colspan="4">${d.online} online · ${d.paper} Papier-Zettel${d.manual ? ` · ${d.manual} von Hand` : ''} · ${d.picked} abgeholt${d.open ? ` · <b>${d.open} noch offen</b>` : ''}<br>${motifs(d)}</td></tr>`).join('')}
+        ${days.length > 1 ? `<tr class="total"><td><b>Gesamt</b></td><td><b>${sum('orders')}</b></td><td><b>${sum('items')}</b></td><td><b>${eur(sum('revenue'))}</b></td></tr>` : ''}
+      </tbody></table>` : '<p>Noch keine bezahlten Bestellungen.</p>'}`;
+    dialog({ title: 'Übersicht Markttage', text: html, ok: 'Schließen', cancel: null });
+  }
+
   // ---------- Hinweis für Kunden (erscheint oben auf der Bestellseite) ----------
   const NOTICE_PRESETS = [
     'Gerade ist sehr viel los – die Wartezeit ist länger als sonst. Danke für deine Geduld!',
@@ -262,7 +280,7 @@
     root.innerHTML = `
     <header class="bar">
       <div class="title"><img class="bar-logo" src="img/mbg-logo.svg" alt="MBG Lohmar"><span>Namenskugeln <small>Backoffice</small></span></div>
-      <div class="stat"><small>Heute</small><b>${d.stats.today_items} Kugeln · ${eur(d.stats.today_revenue)}</b></div>
+      <button class="stat stat-btn" id="daysBtn" title="Übersicht aller Markttage (Umsatz, Kugeln, Bestellungen)"><small>Heute ${I('chevronRight')}</small><b>${d.stats.today_items} Kugeln · ${eur(d.stats.today_revenue)}</b></button>
       <button class="stat stat-btn" id="waitBtn" title="Wie lange dauert eine neue Bestellung? (1–6 Kugeln)"><small>Neue Wartezeit ${I('chevronRight')}</small><b>ca. ${d.wait_minutes} Min.</b></button>
       ${d.closing ? `<div class="stat"><small>Heute (bis ${hhmm(d.closing)} Uhr)</small><b class="${d.today_full ? 'danger' : ''}">${d.today_full ? (d.next_day ? 'voll – Neue für ' + wdShort(d.next_open) : 'ausgebucht') : 'noch frei'}</b></div>` : ''}
       <div class="spacer"></div>
@@ -446,6 +464,7 @@
     on('#setBtn', openSettings);
     on('#noticeBtn', openNotice);
     on('#waitBtn', openWaitCalc);
+    on('#daysBtn', openDays);
     on('[data-selall]', el => {
       const o = S.data.orders.find(x => x.id === el.dataset.selall); if (!o) return;
       const ids = o.items.filter(i => i.status === 'wartet').map(i => i.id);
