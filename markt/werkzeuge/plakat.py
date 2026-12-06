@@ -126,11 +126,12 @@ def plakat(c, pe, pm, ab):
     bx, bw = M, 112 * mm
     bh = 58 * mm; by = Y(oben + 58)
     runde_box(c, bx, by, bw, bh, 5 * mm, OLIV)
-    bz.text(c, '%s €' % pe, bx + bw / 2, by + 25 * mm, 'Josefin-Bold', 84, white, 'c')
-    bz.text(c, 'PRO KUGEL', bx + bw / 2, by + 15 * mm, 'Josefin-SemiBold', 14, BEIGE, 'c', 3)
+    bz.text(c, '%s €' % pe, bx + bw / 2, by + 30 * mm, 'Josefin-Bold', 84, white, 'c')
+    bz.text(c, 'PRO KUGEL', bx + bw / 2, by + 21.5 * mm, 'Josefin-SemiBold', 14, BEIGE, 'c', 3)
     c.setStrokeColor(HexColor('#6b6d52')); c.setLineWidth(0.8)
-    c.line(bx + 12 * mm, by + 11.5 * mm, bx + bw - 12 * mm, by + 11.5 * mm)
-    bz.text(c, 'ab %d Kugeln nur %s € je Kugel' % (ab, pm), bx + bw / 2, by + 5 * mm, 'Josefin-Bold', 15, white, 'c')
+    c.line(bx + 12 * mm, by + 18 * mm, bx + bw - 12 * mm, by + 18 * mm)
+    bz.text(c, 'FÜR DIE GANZE FAMILIE', bx + bw / 2, by + 11.5 * mm, 'Josefin-SemiBold', 12, BEIGE, 'c', 2.5)
+    bz.text(c, 'ab %d Kugeln nur %s € je Kugel' % (ab, pm), bx + bw / 2, by + 4.5 * mm, 'Josefin-Bold', 16, white, 'c')
 
     # Pfeil Preis -> Spende
     sx = bx + bw + 17 * mm; sw = PW - M - sx
@@ -142,7 +143,7 @@ def plakat(c, pe, pm, ab):
     p.lineTo(bx + bw + 3 * mm, ay - 2.2 * mm); p.close(); c.drawPath(p, stroke=0, fill=1)
     runde_box(c, sx, by, sw, bh, 5 * mm, BEIGE)
     herz(c, sx + 15 * mm, by + bh - 13 * mm, 14 * mm, OLIV)
-    bz.text(c, 'DEIN KAUF HILFT', sx + 25 * mm, by + bh - 15.5 * mm, 'Josefin-Bold', 15, OLIV, 'l', 3)
+    bz.text(c, 'JEDE KUGEL HILFT', sx + 25 * mm, by + bh - 15.5 * mm, 'Josefin-Bold', 15, OLIV, 'l', 3)
     zeilen = ['Der gesamte Gewinn', 'geht an eine', 'Mädchenstation in Kenia.']
     g = min(passend(z, 'Josefin-Bold', sw - 14 * mm, 25) for z in zeilen)
     yy = by + bh - 28 * mm
