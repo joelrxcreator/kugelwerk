@@ -638,11 +638,32 @@
     return `${wdShort(d + 'T12:00:00')}${op ? ' ab ' + op : ''}`;
   }
 
-  async function editItem(itemId) {
+  // Name UND Motiv einer Kugel ändern (geht auch bei bezahlten / schon fertigen Bestellungen)
+  function editItem(itemId) {
     let item; S.data.orders.forEach(o => (o.items || []).forEach(i => { if (i.id === itemId) item = i; }));
     if (!item) return;
-    const v = await dialog({ title: 'Name korrigieren', text: 'Genau so, wie er gedruckt werden soll.', input: { value: item.name }, ok: 'Speichern' });
-    if (v != null && v.trim() && v.trim() !== item.name) act('admin_update_item', { p_item: item.id, p_name: v.trim(), p_variant: item.variant }, 'Name geändert');
+    const vars = (S.data.settings.variants || []).filter(v => v.active || v.key === item.variant);
+    let mot = item.variant;
+    const scrim = document.createElement('div'); scrim.className = 'modal-scrim dlg-scrim';
+    const d = document.createElement('div'); d.className = 'dlg'; d.setAttribute('role', 'dialog');
+    d.innerHTML = `<h3>Kugel ändern</h3><p>Name genau so, wie er gedruckt werden soll.${item.status !== 'wartet' ? ' <b>Achtung:</b> diese Kugel ist schon im Druck/fertig.' : ''}</p>
+      <input class="input" id="eiName" type="text" maxlength="24" autocomplete="off" spellcheck="false" value="${esc(item.name)}">
+      <div class="no-mot ei-mot" role="radiogroup" aria-label="Motiv">${vars.map(v => `<button type="button" role="radio" aria-checked="${v.key === mot}" data-key="${v.key}">${I(MOTIF_ICON[v.key] || 'star')}<span>${esc(v.label)}</span></button>`).join('')}</div>
+      <div class="acts"><button class="btn secondary" data-a="0">Abbrechen</button><button class="btn pine" data-a="1">Speichern</button></div>`;
+    document.body.append(scrim, d);
+    requestAnimationFrame(() => { scrim.classList.add('show'); d.classList.add('show'); });
+    const close = () => { scrim.remove(); d.remove(); };
+    d.querySelectorAll('[data-key]').forEach(b => b.onclick = () => { mot = b.dataset.key; d.querySelectorAll('[data-key]').forEach(x => x.setAttribute('aria-checked', String(x === b))); });
+    const save = () => {
+      const nm = $('#eiName', d).value.trim().replace(/\s+/g, ' ');
+      if (!nm) return toast('Bitte einen Namen eingeben.', true);
+      close();
+      if (nm === item.name && mot === item.variant) return;
+      act('admin_update_item', { p_item: item.id, p_name: nm, p_variant: mot }, mot !== item.variant ? (nm !== item.name ? 'Name & Motiv geändert' : `Motiv: ${label(mot)}`) : 'Name geändert');
+    };
+    d.querySelector('[data-a="0"]').onclick = close; d.querySelector('[data-a="1"]').onclick = save; scrim.onclick = close;
+    d.onkeydown = e => { if (e.key === 'Enter') save(); if (e.key === 'Escape') close(); };
+    setTimeout(() => $('#eiName', d).focus(), 50);
   }
 
   // ---------- Neue Bestellung (von Hand, z. B. vom Papier-Zettel) ----------

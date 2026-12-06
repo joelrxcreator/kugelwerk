@@ -422,3 +422,5 @@ a.tbtn { text-decoration: none; white-space: nowrap; }
 .st-collect { background: #fff1d6; color: #8a5300; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; }
 .st-collect .ico { width: 13px; height: 13px; }
 [data-theme="dark"] .st-collect { background: #4a3714; color: #ffd48a; }
+.ei-mot { margin: 12px 0 4px; }
+@media (max-width: 520px) { .ei-mot button span { display: inline; } }
