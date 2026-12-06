@@ -131,6 +131,7 @@
 
   // ---------- Wartezeit schon vor dem Bestellen ----------
   const etaCache = {};   // Anzahl Kugeln -> { eta, too_late }
+  const direct = () => !!(S.info && S.info.direct_order);
   function updateWait() {
     const el = $('#waitCard'); if (!el) return;
     const i = S.info;
@@ -140,7 +141,7 @@
           <div class="wc-main"><small><span class="live-dot"></span>Heute ausgebucht</small><b>Abholung ${laterTxt(i.next_open, { short: true }).startsWith('morgen') ? 'morgen' : esc(weekday(i.next_open))}</b></div>
           <div class="wc-eta"><small>${esc(weekday(i.next_open))}</small><b class="num">${i.next_close ? `${hhmm(i.next_open)}–${hhmm(i.next_close)}` : `ab ${hhmm(i.next_open)}`}</b></div>
         </div>
-        <p class="wait-note">Wegen vieler Bestellungen schaffen wir heute bis Marktende keine weiteren Kugeln. Du kannst trotzdem jetzt bestellen und bezahlen – deine Kugel liegt ${esc(laterTxt(i.next_open))} am Stand für dich bereit.</p>`;
+        <p class="wait-note">Wegen vieler Bestellungen schaffen wir heute bis Marktende keine weiteren Kugeln. Du kannst trotzdem jetzt bestellen – deine Kugel liegt ${esc(laterTxt(i.next_open))} am Stand für dich bereit.</p>`;
       return;
     }
     const eta = i.eta || new Date(Date.now() + i.wait_minutes * 60000).toISOString();
@@ -149,7 +150,7 @@
         <div class="wc-eta"><small>Abholbereit</small><b class="num">gegen ${hhmm(eta)}</b></div>
         ${i.next_day ? `<div class="wc-alt">${I('gift')}<span><b>Oder heute bestellen, ${laterTxt(i.next_open, { short: true }).startsWith('morgen') ? 'morgen' : esc(weekday(i.next_open))} abholen</b>${esc(weekday(i.next_open))} ${spanTxt(i.next_open, i.next_close)} · wählst du beim Bestellen</span></div>` : ''}
       </div>
-      <p class="wait-note">Live – zählt ab dem Bezahlen. Bei mehreren Kugeln siehst du unten die genaue Zeit.</p>`;
+      <p class="wait-note">Live – zählt ab ${direct() ? 'dem Bestellen' : 'dem Bezahlen'}. Bei mehreren Kugeln siehst du unten die genaue Zeit.</p>`;
   }
   let etaT, etaSeq = 0;
   let dockEtaKey = '';
@@ -254,8 +255,9 @@
       <section class="how" aria-label="So funktioniert's">
         <div class="eyebrow" style="margin:0 4px 2px">So einfach geht's</div>
         <div class="how-step"><span class="n">1</span><div><b>Gestalten</b><small>Namen eingeben und Motiv wählen</small></div></div>
-        <div class="how-step"><span class="n">2</span><div><b>An der Kasse bezahlen</b><small>Bestellung am Handy zeigen – dort scannst du kurz unseren Code</small></div></div>
-        <div class="how-step"><span class="n">3</span><div><b>Wir drucken, du holst ab</b><small>Hier siehst du live, wann deine Kugel fertig ist</small></div></div>
+        ${direct() ? `<div class="how-step"><span class="n">2</span><div><b>Direkt bestellen</b><small>Wir drucken sofort los – kein Anstellen an der Kasse</small></div></div>`
+          : `<div class="how-step"><span class="n">2</span><div><b>An der Kasse bezahlen</b><small>Bestellung am Handy zeigen – dort scannst du kurz unseren Code</small></div></div>`}
+        <div class="how-step"><span class="n">3</span><div><b>${direct() ? 'Abholen &amp; bezahlen' : 'Wir drucken, du holst ab'}</b><small>${direct() ? 'Hier siehst du live, wann deine Kugel fertig ist – bezahlt wird bei der Abholung' : 'Hier siehst du live, wann deine Kugel fertig ist'}</small></div></div>
       </section>
 
       <footer class="foot">
@@ -446,16 +448,16 @@
     if (missing >= 0) { if (missing !== S.active) { S.active = missing; renderCards(); } markMissing(); return; }
     const mehrere = S.draft.findIndex(it => mehrereNamen(it.name));
     if (mehrere >= 0) { if (mehrere !== S.active) { S.active = mehrere; renderCards(); } markMissing(mehrereTxt(S.draft[mehrere].name)); return; }
-    const n = S.draft.length, p = priceFor(n);
+    const n = S.draft.length, p = priceFor(n), dir = direct(), sendTxt = dir ? 'Jetzt verbindlich bestellen' : 'Bestellung vormerken';
     const sh = sheet(`
       <h3>Alles richtig?</h3>
       <p class="sub">Bitte prüfe die Schreibweise – genau so wird gedruckt.</p>
       <div class="lines">${S.draft.map(it => `<div class="line">${motif(it.variant)}<span class="nm"><span class="scr">${esc(it.name)}</span><small>Schreibweise: ${esc(it.name)}${lowerStart(it.name) ? ' · <b class="warn-txt">beginnt klein</b>' : ''}</small></span><span class="vr">${esc(labelOf(it.variant))}</span></div>`).join('')}</div>
       <div class="total"><span>${n === 1 ? '1 Kugel' : `${n} Kugeln à ${eur(p.each)}`}</span><b class="num">${eur(p.total)}</b></div>
-      <div class="note">${I('wallet')}<span>Bezahlt wird gleich an der Kasse. Erst dann starten wir den Druck.</span></div>
+      <div class="note">${I('wallet')}<span>${dir ? 'Wir starten sofort mit dem Druck. <b>Bezahlt wird bei der Abholung</b> am Stand (bar oder Karte).' : 'Bezahlt wird gleich an der Kasse. Erst dann starten wir den Druck.'}</span></div>
       <div class="note" id="etaNote" hidden></div>
       <div id="pickBox"></div>
-      <button class="btn block" id="sendBtn">Bestellung vormerken</button>
+      <button class="btn block" id="sendBtn">${sendTxt}</button>
       <button class="btn ghost block" data-close>Nochmal ändern</button>`);
     const btn = $('#sendBtn', sh.el);
     let pickNext = onlyLater();
@@ -480,11 +482,11 @@
       }
       el.hidden = false;
       if (e.too_late) { el.innerHTML = `${I('alert')}<span><b>Heute nicht mehr machbar:</b> ${n} ${n === 1 ? 'Kugel wird' : 'Kugeln werden'} vor Marktende nicht mehr fertig.${n > 1 ? ' Versuch es mit weniger Kugeln.' : ''}</span>`; btn.disabled = true; }
-      else el.innerHTML = `${I('clock')}<span>Voraussichtlich abholbereit gegen <b>${hhmm(e.eta)} Uhr</b> (nach dem Bezahlen).</span>`;
+      else el.innerHTML = `${I('clock')}<span>Voraussichtlich abholbereit gegen <b>${hhmm(e.eta)} Uhr</b>${dir ? '' : ' (nach dem Bezahlen)'}.</span>`;
     }).catch(() => { });
     btn.onclick = async () => {
       if (S.busy) return; S.busy = true;
-      btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Wird vorgemerkt …';
+      btn.disabled = true; btn.innerHTML = `<span class="spin"></span> ${dir ? 'Wird bestellt …' : 'Wird vorgemerkt …'}`;
       try {
         const args = { p_items: S.draft.map(it => ({ name: it.name, variant: it.variant })) };
         if (pickNext) args.p_next = true;
@@ -493,10 +495,11 @@
         S.orders.unshift({ ...res.order, token: res.token });
         S.draft = [{ name: '', variant: 'herzen' }]; S.active = 0; saveDraft();
         sh.close(); go('order', res.token);
+        if (res.order && res.order.status === 'bezahlt') toast('Bestellt! Wir drucken los.');
       } catch (e) {
         toast(errText(e), true);
         if (e.code === 'sold_out' || e.code === 'not_accepting') loadInfo();
-        btn.disabled = false; btn.textContent = 'Bestellung vormerken';
+        btn.disabled = false; btn.textContent = sendTxt;
       } finally { S.busy = false; }
     };
   }
@@ -641,7 +644,7 @@
   }
 
   function statusView(o, ph) {
-    const steps = [['Bezahlt', 1], ['Warte­schlange', 2], ['Im Druck', 3], ['Abholbereit', 4]];
+    const steps = [[o.collect ? 'Bestellt' : 'Bezahlt', 1], ['Warte­schlange', 2], ['Im Druck', 3], ['Abholbereit', 4]];
     const cur = { queue: 2, print: 3, ready: 4, done: 5 }[ph];
     const later = o.pickup_later && ph !== 'done';
     const lead = later ? `Abholung ${esc(laterTxt(o.pickup_from))} – zeig dann diese Seite am Stand.`
@@ -657,9 +660,11 @@
       </div>
       <div class="status-card" id="statusCard">${statusCard(o, ph)}</div>
       ${later ? `<div class="later-box">${I('info')}<span><b>Wichtig für ${esc(weekday(o.pickup_from))}</b>${o.pickup_until ? `Abholung ${spanTxt(o.pickup_from, o.pickup_until)} – bitte nicht später, dann endet der Markt. ` : ''}Merk dir deine Abholnummer <b class="num">${o.number ? nr(o.number) : ''}</b> – oder öffne einfach wieder diese Seite (gleiches Handy, gleicher Browser).</span></div>` : ''}
-      <div class="section-title" style="margin-top:28px"><h2 style="font-size:24px">Deine Kugeln</h2><span>${eur(o.total)} · bezahlt</span></div>
+      <div class="section-title" style="margin-top:28px"><h2 style="font-size:24px">Deine Kugeln</h2><span>${eur(o.total)} · ${o.collect ? 'noch offen' : 'bezahlt'}</span></div>
       ${itemsLines(o)}
       <div class="charity-card">${I('heart')}<div><b>Danke für deine Unterstützung!</b><span>Der gesamte Gewinn wird für eine Mädchenstation in Kenia verwendet.</span></div></div>
+      ${o.collect && ph !== 'done' ? `<div class="later-box">${I('wallet')}<span><b>Bezahlen bei der Abholung: ${eur(o.total)}</b>Bar oder mit Karte am Stand – zeig dabei einfach diese Seite.</span></div>` : ''}
+      ${o.can_cancel ? `<div class="pay-actions"><button class="btn ghost" id="cancelBtn">${I('undo')} Bestellung zurücknehmen</button></div><p class="cancel-note">Geht, solange der Druck noch nicht gestartet ist.</p>` : ''}
       ${ph === 'queue' || ph === 'print' ? `<div class="hint-box">${I('pencil')}<span>Tippfehler entdeckt? Sag kurz am Stand Bescheid – wir korrigieren das gern.</span></div>` : ''}
       <div class="hint-box">${I('info')}<span>Du kannst diese Seite einfach schließen. Wenn du sie wieder öffnest, siehst du hier den aktuellen Stand.</span></div>
       <div class="pay-actions"><button class="btn secondary" id="moreBtn">${I('plus')} Weitere Kugel bestellen</button></div>`;
@@ -693,7 +698,7 @@
         <div class="progress" aria-label="Druckfortschritt ${pct.toFixed(0)} Prozent"><i style="width:${pct.toFixed(0)}%"></i></div>${etaTiles()}`;
     }
     if (ph === 'ready') return `<div class="status-head"><div class="art">${readyArt()}</div><div>
-        <h2>Abholbereit!</h2><p>Deine Kugel${o.items.length > 1 ? 'n sind' : ' ist'} fertig. Komm einfach zum Stand.</p></div></div>`;
+        <h2>Abholbereit!</h2><p>Deine Kugel${o.items.length > 1 ? 'n sind' : ' ist'} fertig. Komm einfach zum Stand.${o.collect ? ` Dort zahlst du <b>${eur(o.total)}</b>.` : ''}</p></div></div>`;
     return `<div class="status-head"><div class="art">${doneArt()}</div><div><h2>Abgeholt</h2><p>Viel Freude damit am Weihnachtsbaum!</p></div></div>`;
   }
 
@@ -762,6 +767,13 @@
       if (!await ask({ title: 'Bestellung ändern?', text: 'Deine Kugeln kommen zurück zum Bearbeiten. Danach merkst du sie einfach neu vor.', ok: 'Ja, ändern' })) return;
       try { await rpc('cancel_order', { p_token: o.token }); } catch (e) { toast(errText(e), true); return; }
       backToDraft(o);
+    };
+    if (b('cancelBtn')) b('cancelBtn').onclick = async () => {
+      if (!await ask({ title: 'Bestellung zurücknehmen?', text: 'Deine Bestellung wird storniert und nicht gedruckt. Deine Kugeln kommen zurück zum Bearbeiten – du kannst sie danach neu bestellen oder einfach so lassen.', ok: 'Ja, zurücknehmen', cancel: 'Nein, behalten' })) return;
+      let ok;
+      try { ok = await rpc('cancel_order', { p_token: o.token }); } catch (e) { toast(errText(e), true); return; }
+      if (ok === false) { toast('Geht leider nicht mehr – der Druck läuft schon. Bitte am Stand melden.', true); refreshOrders(); return; }
+      backToDraft(o); toast('Bestellung zurückgenommen.');
     };
     if (b('againBtn')) b('againBtn').onclick = () => backToDraft(o);
     if (b('moreBtn')) b('moreBtn').onclick = () => go('shop');
@@ -894,7 +906,7 @@
     if (!S.tokens.length || refreshing) return;
     refreshing = true;
     try {
-      const sig = o => o.status + '|' + o.items.map(i => i.status).join() + '|' + (o.eta || '') + '|' + o.ahead;
+      const sig = o => o.status + '|' + o.items.map(i => i.status).join() + '|' + (o.eta || '') + '|' + o.ahead + '|' + o.can_cancel + '|' + o.collect;
       const prev = new Map(S.orders.map(o => [o.token, sig(o)]));
       const prevStatus = new Map(S.orders.map(o => [o.token, o.status]));
       const list = await rpc('get_orders', { p_tokens: S.tokens.map(x => x.t) });
@@ -918,7 +930,7 @@
   async function loadInfo() {
     try {
       const info = await rpc('public_info');
-      const sig = x => `${x.accepting}|${x.sold_out}|${x.today_full}|${x.next_day}`;
+      const sig = x => `${x.accepting}|${x.sold_out}|${x.today_full}|${x.next_day}|${x.direct_order}`;
       const before = S.info ? sig(S.info) : '';
       S.info = info;
       if (Array.isArray(info.variants) && info.variants.length) S.variants = info.variants;

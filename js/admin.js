@@ -13,7 +13,8 @@
   const zno = z => 'Z' + z;
   // Nummer einer Bestellung: App-Bestellung #08, Zettel-Bestellung Z17
   const ono = o => o && o.slip ? zno(o.slip) : nr(o && o.number);
-  const PAID_BY = { backoffice: 'manuell', zettel: 'Zettel' };
+  const PAID_BY = { backoffice: 'manuell', zettel: 'Zettel', direkt: 'direkt bestellt, zahlt bei Abholung' };
+  const collectChip = o => o.collect ? ` <span class="stchip st-collect">${I('wallet')} noch kassieren ${eur(o.total)}</span>` : '';
   const mins = ms => Math.round(ms / 60000);
   const ago = d => { const m = mins(Date.now() - new Date(d)); return m < 1 ? 'gerade eben' : m < 60 ? `vor ${m} Min.` : `vor ${Math.floor(m / 60)} Std. ${m % 60} Min.`; };
   const MOTIF_ICON = { herzen: 'heart', sterne: 'star', glanzsterne: 'sparkles', schneeflocken: 'snowflake', pfoten: 'paw' };
@@ -374,7 +375,7 @@
   function queueCard(o) {
     return `<article class="ocard ${S.fresh.has(o.id) ? 'new' : ''} ${o.pickup_later ? 'later' : ''}">
       <div class="ohead">${o.items.some(i => i.status === 'wartet') ? `<button class="ono ono-sel ${o.items.filter(i => i.status === 'wartet').every(i => S.sel.has(i.id)) ? 'on' : ''}" data-selall="${o.id}" title="Ganze Bestellung für die Platte auswählen">${ono(o)}</button>` : `<span class="ono">${ono(o)}</span>`}
-        <div class="ometa"><b>bezahlt ${hhmm(o.paid_at)}</b> · ${o.item_count} ${o.item_count === 1 ? 'Kugel' : 'Kugeln'} · ${eur(o.total)}<br>${o.pickup_later ? `<span class="stchip st-later">Abholung ${esc(laterLbl(o))}</span>` : `Kunde sieht: fertig ca. ${hhmm(o.eta)}`}${o.paid_by === 'backoffice' ? ' · manuell angelegt/bezahlt' : o.paid_by === 'zettel' ? ' · Papier-Zettel' : ''}</div>
+        <div class="ometa"><b>${o.collect ? 'bestellt' : 'bezahlt'} ${hhmm(o.paid_at)}</b>${collectChip(o)} · ${o.item_count} ${o.item_count === 1 ? 'Kugel' : 'Kugeln'} · ${eur(o.total)}<br>${o.pickup_later ? `<span class="stchip st-later">Abholung ${esc(laterLbl(o))}</span>` : `Kunde sieht: fertig ca. ${hhmm(o.eta)}`}${o.paid_by === 'backoffice' ? ' · manuell angelegt/bezahlt' : o.paid_by === 'zettel' ? ' · Papier-Zettel' : ''}</div>
         <button class="btn secondary small" data-open="${o.id}" title="Alle Möglichkeiten zu dieser Bestellung">Details</button>
       </div>
       <div class="items">${o.items.map(i => i.status === 'wartet' ? `
@@ -436,9 +437,9 @@
   function readyHtml(o) {
     return `<article class="ocard"><div class="rcard">
       <span class="ono">${ono(o)}</span>
-      <div class="names"><b>${esc((o.items || []).map(i => i.name).join(', '))}</b><small><span class="stchip st-fertig">abholbereit</span>${o.pickup_later ? ` <span class="stchip st-later">holt ${esc(laterLbl(o))} ab</span>` : ''} seit ${hhmm(o.ready_at)} · ${eur(o.total)} · ${o.slip ? 'Abholschein ' + ono(o) + ' zeigen lassen' : 'Handy-Bestellseite zeigen lassen'}</small></div>
+      <div class="names"><b>${esc((o.items || []).map(i => i.name).join(', '))}</b><small><span class="stchip st-fertig">abholbereit</span>${collectChip(o)}${o.pickup_later ? ` <span class="stchip st-later">holt ${esc(laterLbl(o))} ab</span>` : ''} seit ${hhmm(o.ready_at)} · ${eur(o.total)} · ${o.slip ? 'Abholschein ' + ono(o) + ' zeigen lassen' : 'Handy-Bestellseite zeigen lassen'}</small></div>
       <div class="ractions"><button class="btn secondary small" data-open="${o.id}">Details</button>
-      <button class="btn pine small" data-pick="${o.id}">${I('check')} Als abgeholt markieren</button></div>
+      <button class="btn pine small" data-pick="${o.id}">${I('check')} ${o.collect ? 'Kassiert &amp; abgeholt' : 'Als abgeholt markieren'}</button></div>
     </div></article>`;
   }
 
@@ -537,7 +538,8 @@
       if (v != null && v !== '' && +v >= 0) act('admin_set_plate_minutes', { p_plate: pl.id, p_minutes: Math.max(1, Math.round(elapsed + +v)) }, `Noch ${Math.round(+v)} Min. gespeichert`);
     });
     on('[data-pick]', async el => {
-      const id = el.dataset.pick;
+      const id = el.dataset.pick, o = S.data.orders.find(x => x.id === id);
+      if (o && o.collect) return pickCollect(o);
       if (await act('admin_set_order_status', { p_order: id, p_status: 'abgeholt' })) toast('Als abgeholt markiert', false, () => act('admin_set_order_status', { p_order: id, p_status: 'zurueck' }, 'Rückgängig gemacht'));
     });
     on('[data-undo]', el => act('admin_set_order_status', { p_order: el.dataset.undo, p_status: 'zurueck' }, 'Rückgängig gemacht'));
@@ -552,6 +554,14 @@
     on('[data-edit]', el => editItem(el.dataset.edit));
   }
 
+  // Direkt-Bestellung: erst kassieren, dann als abgeholt markieren
+  async function pickCollect(o) {
+    if (!await dialog({ title: `${eur(o.total)} kassiert?`, text: `${ono(o)} hat direkt bestellt und zahlt jetzt bei der Abholung: ${eur(o.total)} (${o.item_count} ${o.item_count === 1 ? 'Kugel' : 'Kugeln'}).`, ok: 'Ja, kassiert & abgeholt' })) return;
+    if (!await act('admin_set_collect', { p_order: o.id, p_collect: false })) return;
+    if (await act('admin_set_order_status', { p_order: o.id, p_status: 'abgeholt' }))
+      toast(`${ono(o)}: kassiert & abgeholt`, false, async () => { await act('admin_set_order_status', { p_order: o.id, p_status: 'zurueck' }); act('admin_set_collect', { p_order: o.id, p_collect: true }, 'Rückgängig gemacht'); });
+  }
+
   // ---------- Bestellung: Details & alle Möglichkeiten ----------
   function openOrder(id) {
     const o = S.data.orders.find(x => x.id === id);
@@ -562,7 +572,9 @@
     const A = [];   // [Beschriftung, Aktion, Art, Rückfrage]
     if (o.status === 'unbezahlt' || o.status === 'verfallen') A.push(['Als bezahlt markieren', 'bezahlt', 'pine', 'Nur wenn an der Kasse wirklich bezahlt wurde. Die Bestellung bekommt eine Nummer und kommt in die Warteschlange.']);
     if (o.status === 'bezahlt') A.push(['Als abholbereit markieren (ohne Druck)', 'fertig', 'secondary', 'Alle Kugeln dieser Bestellung gelten dann als fertig.']);
-    if (o.status === 'fertig') { A.push(['Als abgeholt markieren', 'abgeholt', 'pine']); A.push(['Zurück in die Warteschlange (nochmal drucken)', 'nachdrucken', 'secondary', 'Alle Kugeln dieser Bestellung kommen wieder in die Warteschlange.']); }
+    if (o.collect && o.status !== 'storniert') A.push([`Als kassiert markieren (${eur(o.total)})`, 'kassiert', 'pine', 'Nur wenn der Kunde wirklich bezahlt hat.']);
+    if (!o.collect && o.paid_by === 'direkt' && ['bezahlt', 'fertig'].includes(o.status)) A.push(['Doch noch nicht kassiert', 'unkassiert', 'secondary']);
+    if (o.status === 'fertig') { A.push([o.collect ? `Kassiert & abgeholt (${eur(o.total)})` : 'Als abgeholt markieren', 'abgeholt', 'pine']); A.push(['Zurück in die Warteschlange (nochmal drucken)', 'nachdrucken', 'secondary', 'Alle Kugeln dieser Bestellung kommen wieder in die Warteschlange.']); }
     if (o.status === 'abgeholt') A.push(['Zurück zu „Abholbereit“', 'zurueck', 'secondary']);
     if (o.status === 'storniert') A.push(['Wiederherstellen', 'zurueck', 'pine']);
     if (['unbezahlt', 'verfallen', 'bezahlt', 'fertig'].includes(o.status)) A.push(['Bestellung stornieren', 'storniert', 'danger-btn', 'Die Bestellung verschwindet aus den Listen. Unter „Erledigt“ kannst du sie wiederherstellen.']);
@@ -598,6 +610,11 @@
     if (pu) pu.onclick = async () => { close(); await act('admin_set_pickup', { p_order: o.id, p_next: !o.pickup_later }, o.pickup_later ? `${ono(o)}: Abholung heute` : `${ono(o)}: Abholung ${nextLbl()}`); };
     dr.querySelectorAll('[data-act]').forEach(b => b.onclick = async () => {
       const [t, a, , q] = A[+b.dataset.act];
+      if (a === 'abgeholt' && o.collect) { close(); return pickCollect(o); }
+      if (a === 'kassiert' || a === 'unkassiert') {
+        if (q && !await dialog({ title: t + '?', text: q, ok: 'Ja' })) return;
+        close(); return act('admin_set_collect', { p_order: o.id, p_collect: a === 'unkassiert' }, a === 'kassiert' ? `${ono(o)}: kassiert` : `${ono(o)}: noch kassieren`);
+      }
       if (q && !await dialog({ title: t + '?', text: q, ok: t, danger: a === 'storniert' })) return;
       close();
       const prev = o.status;
@@ -821,6 +838,7 @@
         <div class="group">
           ${closingRows(st.closing || {}, st.opening || {})}
           <div class="row"><div class="lbl"><small>„bis“ = Marktende: Bestellungen für heute nur, wenn sie bis dahin fertig sind. „ab“ = Marktbeginn (für „Abholung ab …“).</small></div><button class="btn secondary small" id="addDay">+ Tag</button></div>
+          <div class="row"><div class="lbl"><b>Direkt bestellen (ohne Kassen-QR)</b><small>Kunden bestellen sofort, der Druck kommt gleich in die Warteschlange. Bezahlt wird bei der Abholung – im Backoffice steht dann „noch kassieren“. Kunden können zurücknehmen, solange der Druck nicht läuft.</small></div><button class="switch" role="switch" aria-checked="${!!st.direct_order}" id="sDirect" aria-label="Direkt bestellen"></button></div>
           <div class="row"><div class="lbl"><b>Abholung am nächsten Markttag</b><small>Am Samstag können Kunden „morgen abholen“ wählen. Ist heute voll, werden neue Bestellungen automatisch für morgen eingeplant.</small></div><button class="switch" role="switch" aria-checked="${st.next_day !== false}" id="sNextDay" aria-label="Abholung am nächsten Markttag"></button></div>
         </div>
 
@@ -867,6 +885,8 @@
     $('#addDay', dr).onclick = () => { const last = [...dr.querySelectorAll('.closing-row')].pop(); last.insertAdjacentHTML('afterend', closingRows({ '': '' }, {})); bindClosing(); };
     let nextDay = st.next_day !== false;
     $('#sNextDay', dr).onclick = e => { nextDay = !nextDay; e.currentTarget.setAttribute('aria-checked', nextDay); };
+    let directOrd = !!st.direct_order;
+    $('#sDirect', dr).onclick = e => { directOrd = !directOrd; e.currentTarget.setAttribute('aria-checked', directOrd); };
     $('#saveSet', dr).onclick = async () => {
       const num = (id, d) => { const v = parseFloat($(id, dr).value); return isFinite(v) ? v : d; };
       const patch = {
@@ -882,6 +902,7 @@
         closing: readClosing(dr),
         opening: readClosing(dr, '[data-otime]'),
         next_day: nextDay,
+        direct_order: directOrd,
         variants: vars
       };
       // Druckzeiten-Liste an "max pro Platte" anpassen

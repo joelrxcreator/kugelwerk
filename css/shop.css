@@ -366,3 +366,5 @@ html, body, * { touch-action: pan-x pan-y; }
 @keyframes faithTw { 0%, 70%, 100% { transform: scale(1) rotate(0); } 82% { transform: scale(1.4) rotate(45deg); } }
 .has-faith { margin-top: 0 !important; }
 @media (prefers-reduced-motion: reduce) { .faith-tag, .faith-tag svg { transition: none; } .faith.in .faith-tag svg { animation: none; } }
+.cancel-note { margin: 4px 0 0; text-align: center; font-size: 13px; color: var(--ink-2); }
+#cancelBtn { color: #8a3a2a; }
