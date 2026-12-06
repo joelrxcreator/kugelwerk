@@ -82,6 +82,9 @@
     if (c === 'offline') return 'Keine Verbindung – bitte nochmal versuchen.';
     if (c === 'not_accepting') return 'Gerade nehmen wir keine neuen Bestellungen an.';
     if (c === 'sold_out') return 'Für heute sind leider alle Druckplätze vergeben.';
+    if (c === 'note_limit') return 'Du hast schon viele Nachrichten geschickt – bitte komm kurz zum Stand.';
+    if (c === 'note_wait') return 'Bitte kurz warten, bevor du noch eine Nachricht schickst.';
+    if (c === 'note_closed') return 'Zu dieser Bestellung kannst du keine Nachricht mehr schicken.';
     if (c === 'busy') return 'Gerade ist sehr viel los – bitte in einer Minute nochmal.';
     if (c.startsWith('bad_name')) return 'Bitte prüfe die Namen (nur Buchstaben, max. 16 Zeichen).';
     if (c.startsWith('bad_variant')) return 'Ein Motiv ist gerade nicht verfügbar – bitte ein anderes wählen.';
@@ -665,9 +668,19 @@
       <div class="charity-card">${I('heart')}<div><b>Danke für deine Unterstützung!</b><span>Der gesamte Gewinn wird für eine Mädchenstation in Kenia verwendet.</span></div></div>
       ${o.collect && ph !== 'done' ? `<div class="later-box">${I('wallet')}<span><b>Bezahlen bei der Abholung: ${eur(o.total)}</b>Bar oder mit Karte am Stand – zeig dabei einfach diese Seite.</span></div>` : ''}
       ${o.can_cancel ? `<div class="pay-actions"><button class="btn ghost" id="cancelBtn">${I('undo')} Bestellung zurücknehmen</button></div><p class="cancel-note">Geht, solange der Druck noch nicht gestartet ist.</p>` : ''}
-      ${ph === 'queue' || ph === 'print' ? `<div class="hint-box">${I('pencil')}<span>Tippfehler entdeckt? Sag kurz am Stand Bescheid – wir korrigieren das gern.</span></div>` : ''}
+      ${ph !== 'done' ? noteBox(o) : ''}
       <div class="hint-box">${I('info')}<span>Du kannst diese Seite einfach schließen. Wenn du sie wieder öffnest, siehst du hier den aktuellen Stand.</span></div>
       <div class="pay-actions"><button class="btn secondary" id="moreBtn">${I('plus')} Weitere Kugel bestellen</button></div>`;
+  }
+
+  function noteBox(o) {
+    const ns = o.notes || [];
+    return `<div class="note-card" id="noteCard">
+        <div class="nc-head">${I('pencil')}<span><b>Nachricht an den Stand</b>Tippfehler, falsches Motiv oder eine Frage? Schreib uns – wir sehen es sofort.</span></div>
+        ${ns.length ? `<div class="nc-list">${ns.map(n => `<div class="nc-msg"><p>${esc(n.body)}</p><small>${hhmm(n.at)} Uhr · ${n.seen ? `${I('check')} gelesen` : 'gesendet'}</small></div>`).join('')}</div>` : ''}
+        ${ns.length < 8 ? `<textarea id="noteIn" maxlength="300" rows="2" placeholder="z. B. „Bitte Sterne statt Herzen“"></textarea>
+        <button class="btn secondary block" id="noteBtn">Nachricht senden</button>` : ''}
+      </div>`;
   }
 
   function statusCard(o, ph) {
@@ -774,6 +787,16 @@
       try { ok = await rpc('cancel_order', { p_token: o.token }); } catch (e) { toast(errText(e), true); return; }
       if (ok === false) { toast('Geht leider nicht mehr – der Druck läuft schon. Bitte am Stand melden.', true); refreshOrders(); return; }
       backToDraft(o); toast('Bestellung zurückgenommen.');
+    };
+    if (b('noteBtn')) b('noteBtn').onclick = async () => {
+      const inp = b('noteIn'), t = inp.value.trim();
+      if (!t) { inp.focus(); return; }
+      const btn = b('noteBtn'); btn.disabled = true;
+      try {
+        const r = await rpc('add_note', { p_token: o.token, p_text: t });
+        Object.assign(o, r, { token: o.token }); inp.value = '';
+        toast('Nachricht gesendet – danke!'); render();
+      } catch (e) { toast(errText(e), true); btn.disabled = false; }
     };
     if (b('againBtn')) b('againBtn').onclick = () => backToDraft(o);
     if (b('moreBtn')) b('moreBtn').onclick = () => go('shop');
@@ -906,7 +929,7 @@
     if (!S.tokens.length || refreshing) return;
     refreshing = true;
     try {
-      const sig = o => o.status + '|' + o.items.map(i => i.status).join() + '|' + (o.eta || '') + '|' + o.ahead + '|' + o.can_cancel + '|' + o.collect;
+      const sig = o => o.status + '|' + o.items.map(i => i.status).join() + '|' + (o.eta || '') + '|' + o.ahead + '|' + o.can_cancel + '|' + o.collect + '|' + (o.notes || []).map(n => n.seen).join();
       const prev = new Map(S.orders.map(o => [o.token, sig(o)]));
       const prevStatus = new Map(S.orders.map(o => [o.token, o.status]));
       const list = await rpc('get_orders', { p_tokens: S.tokens.map(x => x.t) });
@@ -921,7 +944,8 @@
       if (cur && prevStatus.get(cur.token) && prevStatus.get(cur.token) !== 'fertig' && cur.status === 'fertig') { confetti(); if (navigator.vibrate) navigator.vibrate([60, 60, 60]); }
       const changed = !prev.size || S.orders.some(o => prev.get(o.token) !== sig(o)) || prev.size !== S.orders.length;
       const typing = document.activeElement && document.activeElement.tagName === 'INPUT';
-      if (changed && !(typing && S.view === 'shop')) render();
+      const noting = document.activeElement && document.activeElement.id === 'noteIn' || !!($('#noteIn') && $('#noteIn').value.trim());
+      if (changed && !(typing && S.view === 'shop') && !(noting && S.view === 'order')) render();
       else if (S.view === 'order' && cur) { const sc = $('#statusCard'); if (sc) sc.innerHTML = statusCard(cur, phase(cur)); }
       else renderTop();
     } catch { /* still – nächster Versuch */ } finally { refreshing = false; }

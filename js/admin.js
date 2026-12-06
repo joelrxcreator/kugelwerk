@@ -13,7 +13,10 @@
   const zno = z => 'Z' + z;
   // Nummer einer Bestellung: App-Bestellung #08, Zettel-Bestellung Z17
   const ono = o => o && o.slip ? zno(o.slip) : nr(o && o.number);
-  const PAID_BY = { backoffice: 'manuell', zettel: 'Zettel', direkt: 'direkt bestellt, zahlt bei Abholung' };
+  const PAID_BY = { backoffice: 'manuell', zettel: 'Zettel', direkt: 'direkt' };
+  const orderNotes = o => ((S.data && S.data.notes) || []).filter(n => n.order_id === o.id);
+  const msgChip = o => { const ns = orderNotes(o); if (!ns.length) return ''; const un = ns.filter(n => !n.seen).length;
+    return ` <button class="stchip st-msg ${un ? 'unread' : ''}" data-msgs="${o.id}" title="${esc(ns[ns.length - 1].body)}">${I('pencil')} ${un ? `${un} neue Nachricht${un > 1 ? 'en' : ''}` : 'Nachricht'}</button>`; };
   const collectChip = o => o.collect ? ` <span class="stchip st-collect">${I('wallet')} noch kassieren ${eur(o.total)}</span>` : '';
   const mins = ms => Math.round(ms / 60000);
   const ago = d => { const m = mins(Date.now() - new Date(d)); return m < 1 ? 'gerade eben' : m < 60 ? `vor ${m} Min.` : `vor ${Math.floor(m / 60)} Std. ${m % 60} Min.`; };
@@ -215,8 +218,12 @@
   async function load() {
     if (loading) return; loading = true;
     try {
-      const d = await rpc('admin_state', { p_session: S.session });
-      const sig = JSON.stringify([d.orders, d.plates, d.settings, d.stats, d.wait_minutes, d.closing]);
+      const [d, notes] = await Promise.all([rpc('admin_state', { p_session: S.session }), rpc('admin_notes', { p_session: S.session }).catch(() => S.data && S.data.notes || [])]);
+      d.notes = Array.isArray(notes) ? notes : [];
+      const unseen = d.notes.filter(n => !n.seen).map(n => n.id);
+      if (S.seenNotes && unseen.some(id => !S.seenNotes.has(id))) { chime(); toast('Neue Nachricht von einem Kunden', false, null); }
+      S.seenNotes = new Set(unseen);
+      const sig = JSON.stringify([d.orders, d.plates, d.settings, d.stats, d.wait_minutes, d.closing, d.notes]);
       const changed = sig !== S.sig; S.sig = sig;
       S.data = d; S.lastOk = Date.now();
       // neue bezahlte Bestellungen erkennen
@@ -288,6 +295,7 @@
       <button class="tbtn new-order" id="newBtn" title="Bestellung von Hand anlegen (z. B. vom Papier-Zettel)">${I('plus')} Bestellung</button>
       <div class="search"><span class="search-ico">${I('search')}</span><input id="search" type="search" placeholder="Nummer oder Name" autocomplete="off" value="${esc(S.q || '')}" aria-label="Bestellung suchen">${searchResults()}</div>
       <span class="live ${stale ? 'off' : ''}">${stale ? 'Keine Verbindung' : 'Live'}</span>
+      ${(() => { const un = (d.notes || []).filter(n => !n.seen).length; return `<button class="tbtn ${un ? 'msg-on' : ''}" id="msgBtn" title="Nachrichten von Kunden">${I('bell')} Nachrichten${un ? ` <span class="msg-badge">${un}</span>` : ''}</button>`; })()}
       <button class="tbtn ${st.notice ? 'notice-on' : ''}" id="noticeBtn" title="Hinweis für Kunden auf der Bestellseite">${I(st.notice ? 'alert' : 'info')} ${st.notice ? 'Hinweis aktiv' : 'Hinweis'}</button>
       <button class="tbtn ${st.accepting ? 'on' : 'off'}" id="accBtn" title="Neue Bestellungen annehmen">${st.accepting ? 'Offen' : 'Pausiert'}</button>
       <div class="stepper" title="Zusätzliche Wartezeit für Kunden"><button id="exMinus" aria-label="5 Minuten weniger">−</button><span>${st.extra_minutes >= 0 ? '+' : ''}${st.extra_minutes} Min.</span><button id="exPlus" aria-label="5 Minuten mehr">+</button></div>
@@ -375,7 +383,7 @@
   function queueCard(o) {
     return `<article class="ocard ${S.fresh.has(o.id) ? 'new' : ''} ${o.pickup_later ? 'later' : ''}">
       <div class="ohead">${o.items.some(i => i.status === 'wartet') ? `<button class="ono ono-sel ${o.items.filter(i => i.status === 'wartet').every(i => S.sel.has(i.id)) ? 'on' : ''}" data-selall="${o.id}" title="Ganze Bestellung für die Platte auswählen">${ono(o)}</button>` : `<span class="ono">${ono(o)}</span>`}
-        <div class="ometa"><b>${o.collect ? 'bestellt' : 'bezahlt'} ${hhmm(o.paid_at)}</b>${collectChip(o)} · ${o.item_count} ${o.item_count === 1 ? 'Kugel' : 'Kugeln'} · ${eur(o.total)}<br>${o.pickup_later ? `<span class="stchip st-later">Abholung ${esc(laterLbl(o))}</span>` : `Kunde sieht: fertig ca. ${hhmm(o.eta)}`}${o.paid_by === 'backoffice' ? ' · manuell angelegt/bezahlt' : o.paid_by === 'zettel' ? ' · Papier-Zettel' : ''}</div>
+        <div class="ometa"><b>${o.collect ? 'bestellt' : 'bezahlt'} ${hhmm(o.paid_at)}</b>${collectChip(o)}${msgChip(o)} · ${o.item_count} ${o.item_count === 1 ? 'Kugel' : 'Kugeln'} · ${eur(o.total)}<br>${o.pickup_later ? `<span class="stchip st-later">Abholung ${esc(laterLbl(o))}</span>` : `Kunde sieht: fertig ca. ${hhmm(o.eta)}`}${o.paid_by === 'backoffice' ? ' · manuell angelegt/bezahlt' : o.paid_by === 'zettel' ? ' · Papier-Zettel' : ''}</div>
         <button class="btn secondary small" data-open="${o.id}" title="Alle Möglichkeiten zu dieser Bestellung">Details</button>
       </div>
       <div class="items">${o.items.map(i => i.status === 'wartet' ? `
@@ -437,7 +445,7 @@
   function readyHtml(o) {
     return `<article class="ocard"><div class="rcard">
       <span class="ono">${ono(o)}</span>
-      <div class="names"><b>${esc((o.items || []).map(i => i.name).join(', '))}</b><small><span class="stchip st-fertig">abholbereit</span>${collectChip(o)}${o.pickup_later ? ` <span class="stchip st-later">holt ${esc(laterLbl(o))} ab</span>` : ''} seit ${hhmm(o.ready_at)} · ${eur(o.total)} · ${o.slip ? 'Abholschein ' + ono(o) + ' zeigen lassen' : 'Handy-Bestellseite zeigen lassen'}</small></div>
+      <div class="names"><b>${esc((o.items || []).map(i => i.name).join(', '))}</b><small><span class="stchip st-fertig">abholbereit</span>${collectChip(o)}${msgChip(o)}${o.pickup_later ? ` <span class="stchip st-later">holt ${esc(laterLbl(o))} ab</span>` : ''} seit ${hhmm(o.ready_at)} · ${eur(o.total)} · ${o.slip ? 'Abholschein ' + ono(o) + ' zeigen lassen' : 'Handy-Bestellseite zeigen lassen'}</small></div>
       <div class="ractions"><button class="btn secondary small" data-open="${o.id}">Details</button>
       <button class="btn pine small" data-pick="${o.id}">${I('check')} ${o.collect ? 'Kassiert &amp; abgeholt' : 'Als abgeholt markieren'}</button></div>
     </div></article>`;
@@ -465,6 +473,8 @@
     on('#sndBtn', () => { S.sound = !S.sound; store.set('kw.sound', S.sound); if (S.sound) chime(); render(); });
     on('#setBtn', openSettings);
     on('#noticeBtn', openNotice);
+    on('#msgBtn', openMessages);
+    on('[data-msgs]', el => openOrder(el.dataset.msgs));
     on('#waitBtn', openWaitCalc);
     on('#daysBtn', openDays);
     on('[data-selall]', el => {
@@ -562,6 +572,41 @@
       toast(`${ono(o)}: kassiert & abgeholt`, false, async () => { await act('admin_set_order_status', { p_order: o.id, p_status: 'zurueck' }); act('admin_set_collect', { p_order: o.id, p_collect: true }, 'Rückgängig gemacht'); });
   }
 
+  // ---------- Nachrichtenzentrale: Nachrichten von Kunden ----------
+  async function markSeen(ids) {
+    if (!ids.length) return;
+    try { await rpc('admin_notes_seen', { p_session: S.session, p_ids: ids }); } catch (e) { return; }
+    (S.data.notes || []).forEach(n => { if (ids.includes(n.id)) n.seen = true; });
+    S.seenNotes = new Set((S.data.notes || []).filter(n => !n.seen).map(n => n.id));
+    S.sig = ''; render();
+  }
+  function openMessages() {
+    const notes = S.data.notes || [];
+    const scrim = document.createElement('div'); scrim.className = 'modal-scrim';
+    const dr = document.createElement('aside'); dr.className = 'drawer'; dr.setAttribute('role', 'dialog');
+    const nrOf = n => n.slip ? 'Z' + n.slip : n.number ? '#' + n.number : '–';
+    dr.innerHTML = `<div class="drawer-head"><h2>Nachrichten</h2><button class="tbtn icon" data-x>${I('x')}</button></div>
+      <div class="drawer-body">
+        ${notes.length ? `<p class="od-none" style="margin:0 0 10px">Von Kunden über ihre Bestellseite. Tippen öffnet die Bestellung.</p>
+        <div class="msg-list">${notes.map(n => `<button class="msg-row ${n.seen ? '' : 'unread'}" data-go="${n.order_id}">
+            <span class="ono">${nrOf(n)}</span>
+            <span class="msg-txt"><b>${esc(n.names || '')}</b><span>${esc(n.body)}</span><small>${hhmm(n.at)} Uhr · ${STATUS[n.status] || n.status}${n.seen ? '' : ' · neu'}</small></span></button>`).join('')}</div>
+        ${notes.some(n => !n.seen) ? `<button class="btn secondary" id="allSeen" style="margin-top:12px">${I('check')} Alle als gelesen markieren</button>` : ''}`
+        : '<p class="od-none">Noch keine Nachrichten. Kunden können auf ihrer Bestellseite eine Nachricht an den Stand schicken – sie erscheint dann hier.</p>'}
+      </div>`;
+    document.body.append(scrim, dr);
+    requestAnimationFrame(() => { scrim.classList.add('show'); dr.classList.add('show'); });
+    const close = () => { scrim.classList.remove('show'); dr.classList.remove('show'); setTimeout(() => { scrim.remove(); dr.remove(); }, 350); };
+    scrim.onclick = close; $('[data-x]', dr).onclick = close;
+    dr.onkeydown = e => { if (e.key === 'Escape') close(); };
+    dr.querySelectorAll('[data-go]').forEach(b => b.onclick = () => {
+      const id = b.dataset.go; close();
+      if (S.data.orders.some(o => o.id === id)) openOrder(id);
+      else { toast('Bestellung ist nicht mehr in der Liste (schon länger erledigt).', true); markSeen(notes.filter(n => n.order_id === id && !n.seen).map(n => n.id)); }
+    });
+    const all = $('#allSeen', dr); if (all) all.onclick = () => { close(); markSeen(notes.filter(n => !n.seen).map(n => n.id)); };
+  }
+
   // ---------- Bestellung: Details & alle Möglichkeiten ----------
   function openOrder(id) {
     const o = S.data.orders.find(x => x.id === id);
@@ -590,6 +635,8 @@
         </div>
         ${['unbezahlt', 'bezahlt', 'fertig'].includes(o.status) && (o.pickup_later || hasLaterDay()) ? `<div class="od-pickup">${I('gift')}<span>${o.pickup_later ? `Abholung <b>${esc(laterLbl(o))}</b>` : 'Abholung <b>heute</b>'}</span>
           <button class="btn secondary small" id="odPickup">${o.pickup_later ? 'Doch heute abholen' : 'Auf ' + esc(nextLbl()) + ' verschieben'}</button></div>` : ''}
+        ${orderNotes(o).length ? `<div class="group-title">Nachrichten vom Kunden</div>
+          <div class="od-notes">${orderNotes(o).slice().reverse().map(n => `<div class="od-note ${n.seen ? '' : 'unread'}"><p>${esc(n.body)}</p><small>${hhmm(n.at)} Uhr</small></div>`).join('')}</div>` : ''}
         <div class="group-title">Kugeln</div>
         <div class="group">${(o.items || []).map(i => `<div class="row">${motifIco(i.variant)}<div class="lbl"><b class="od-name">${esc(i.name)}</b><small>${esc(label(i.variant))} · ${ist(i)}</small></div>
           <button class="mini-btn" data-copy="${esc(i.name)}" title="Name kopieren">${I('copy')}</button>
@@ -604,6 +651,7 @@
     const close = () => { scrim.classList.remove('show'); dr.classList.remove('show'); setTimeout(() => { scrim.remove(); dr.remove(); }, 350); };
     scrim.onclick = close; $('[data-x]', dr).onclick = close;
     dr.onkeydown = e => { if (e.key === 'Escape') close(); };
+    markSeen(orderNotes(o).filter(n => !n.seen).map(n => n.id));
     dr.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); toast(`„${b.dataset.copy}“ kopiert`); } catch { toast('Kopieren nicht möglich', true); } });
     dr.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { close(); editItem(b.dataset.edit); });
     const pu = $('#odPickup', dr);

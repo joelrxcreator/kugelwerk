@@ -368,3 +368,15 @@ html, body, * { touch-action: pan-x pan-y; }
 @media (prefers-reduced-motion: reduce) { .faith-tag, .faith-tag svg { transition: none; } .faith.in .faith-tag svg { animation: none; } }
 .cancel-note { margin: 4px 0 0; text-align: center; font-size: 13px; color: var(--ink-2); }
 #cancelBtn { color: #8a3a2a; }
+.note-card { margin-top: 14px; padding: 14px 16px; border-radius: var(--r-md); background: rgb(255 255 255 / .75); box-shadow: inset 0 0 0 1px var(--line); display: grid; gap: 10px; }
+.nc-head { display: flex; gap: 10px; align-items: flex-start; }
+.nc-head .ico { width: 18px; height: 18px; flex: none; margin-top: 2px; color: var(--accent); }
+.nc-head span { font-size: 14px; color: var(--ink-2); }
+.nc-head b { display: block; font-size: 15.5px; color: var(--accent); margin-bottom: 1px; }
+.nc-list { display: grid; gap: 6px; }
+.nc-msg { justify-self: end; max-width: 88%; background: var(--beige); border-radius: 14px 14px 4px 14px; padding: 8px 12px; }
+.nc-msg p { margin: 0; font-size: 15px; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.nc-msg small { display: flex; align-items: center; justify-content: flex-end; gap: 3px; font-size: 12px; color: var(--ink-2); }
+.nc-msg small .ico { width: 13px; height: 13px; }
+.note-card textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--line-2, #ddd); background: #fff; color: var(--ink); resize: vertical; min-height: 64px; }
+.note-card textarea:focus { outline: none; border-color: var(--accent); }
