@@ -12,7 +12,7 @@
     html, body { height: 100%; }
     body { background: var(--bg); color: var(--ink); margin: 0; -webkit-user-select: none; user-select: none; }
     .page { min-height: 100%; box-sizing: border-box; padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); display: flex; flex-direction: column; gap: 12px; }
-    .head { display: flex; align-items: center; gap: 12px; }
+    .head { display: flex; align-items: center; gap: 10px 12px; flex-wrap: wrap; }
     .head img { height: 34px; }
     .head h1 { font-family: var(--display); font-weight: 400; font-size: 28px; color: var(--accent); -webkit-text-stroke: .4px currentColor; line-height: 1; margin: 0; }
     .head .live { margin-left: auto; display: flex; align-items: center; gap: 7px; font-family: var(--sub); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); white-space: nowrap; }
@@ -32,6 +32,13 @@
     .card.late { background: var(--beige); box-shadow: none; }
     .card.late .dur { font-size: 20px; line-height: 1.25; padding-top: 4px; white-space: normal; }
     .foot { font-size: 13px; color: var(--ink-2); text-align: center; }
+    .head .live { margin-left: auto; }
+    .wake { flex: none; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 0; font: inherit; font-family: var(--sub); font-weight: 700; font-size: 13px; cursor: pointer;
+      background: var(--surface); color: var(--accent); box-shadow: inset 0 0 0 1.5px var(--beige-2); display: inline-flex; align-items: center; gap: 7px; }
+    .wake::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: #c9c3b4; }
+    .wake.on { background: var(--accent); color: var(--bg); box-shadow: none; }
+    .wake.on::before { background: #9fd17a; }
+    #wachVideo { position: fixed; width: 1px; height: 1px; opacity: .01; pointer-events: none; left: 0; bottom: 0; }
     .card .dur { white-space: nowrap; }
     @media (orientation: landscape) and (max-height: 500px) {
       .page { gap: 8px; padding-top: max(8px, env(safe-area-inset-top)); padding-bottom: max(8px, env(safe-area-inset-bottom)); }
@@ -42,6 +49,7 @@
       .card .eta { font-size: 14px; }
       .card.late .dur { font-size: 16px; white-space: normal; }
       .foot { font-size: 11.5px; }
+      .wake { min-height: 36px; font-size: 12px; }
     }
   </style>
 </head>
@@ -51,6 +59,8 @@
       <img src="img/mbg-logo.svg" alt="MBG Lohmar">
       <h1>Wie lange dauert's?</h1>
       <div class="live"><span class="dot" id="dot"></span><span id="stand">lädt …</span></div>
+      <button class="wake" id="wakeBtn" type="button" aria-pressed="false">Display an lassen</button>
+      <video id="wachVideo" src="img/wach.mp4" muted playsinline loop preload="auto" aria-hidden="true"></video>
     </div>
     <div id="banner"></div>
     <div class="grid" id="grid"></div>
@@ -99,11 +109,25 @@
       } finally { busy = false; }
     }
 
-    // Bildschirm anlassen (wenn das Handy es kann)
-    let lock = null;
-    async function wake() { try { if ('wakeLock' in navigator && !lock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } } catch (e) { } }
+    // Display an lassen: per Knopf an/aus (gemerkt). Moderne Handys: Wake Lock, ältere iPhones: stilles Mini-Video.
+    let lock = null, wantWake = localStorage.getItem('kw.wach') !== '0';
+    const btn = $('#wakeBtn'), vid = $('#wachVideo');
+    function showWake(on, txt) { btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', String(on)); btn.textContent = txt; }
+    async function wake() {
+      if (!wantWake) { try { lock && await lock.release(); } catch (e) { } lock = null; vid.pause(); showWake(false, 'Display an lassen'); return; }
+      let ok = false;
+      try {
+        if ('wakeLock' in navigator) {
+          if (!lock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; if (wantWake && document.visibilityState === 'visible') wake(); }); }
+          ok = true;
+        }
+      } catch (e) { }
+      if (!ok) { try { await vid.play(); ok = !vid.paused; } catch (e) { } }
+      showWake(ok, ok ? 'Display bleibt an' : 'Tippen: Display an lassen');
+    }
+    btn.onclick = e => { e.stopPropagation(); wantWake = !(btn.classList.contains('on')); localStorage.setItem('kw.wach', wantWake ? '1' : '0'); wake(); };
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { load(); wake(); } });
-    document.addEventListener('click', wake);
+    document.addEventListener('click', () => { if (wantWake && !btn.classList.contains('on')) wake(); });
     load(); wake();
     setInterval(load, 20000);
   })();
