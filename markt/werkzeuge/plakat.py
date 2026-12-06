@@ -105,7 +105,7 @@ def plakat(c, pe, pm, ab):
     s1 = passend(t1, 'Italiana', PW - 2 * M - 10 * mm, 120)
     bz.text(c, t1, cx, Y(80), 'Italiana', s1, OLIV, 'c')
     # Pinselstrich hinter der Unterzeile
-    t2 = 'MIT DEINEM NAMEN'
+    t2 = 'MIT EUREN NAMEN'
     s2 = 34; w2 = breite(t2, 'Josefin-Bold', s2, 5)
     c.drawImage(os.path.join(REPO, 'img', 'brush.png'), cx - w2 / 2 - 10 * mm, Y(103), w2 + 20 * mm, 17 * mm, mask='auto')
     bz.text(c, t2, cx, Y(96), 'Josefin-Bold', s2, OLIV, 'c', 5)
