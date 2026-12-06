@@ -396,7 +396,7 @@
     for (let p = 1; p <= st.printers; p++) {
       const plate = printing.find(x => x.printer === p) || null;
       const label = st.printers > 1 ? `Drucker ${p}` : 'Drucker';
-      if (!plate) { out.push(`<div class="pcard idle"><div class="ptop"><b>${label}</b><span class="ptag idle">frei</span></div><div style="color:var(--ink-3);font-size:14px">Wähle links Kugeln aus und starte den Druck.</div></div>`); continue; }
+      if (!plate) { out.push(`<div class="pcard idle"><div class="ptop"><b>${label}</b><span class="ptag idle">frei</span></div><div style="color:var(--ink-3);font-size:14px">Wähle links Kugeln aus und starte den Druck.</div><div class="pactions"><button class="btn secondary small" data-own="${p}" title="Drucker ist belegt, aber ohne Bestellung (z. B. Testdruck) – zählt für die Wartezeit mit">${I('clock')} Eigener Druck läuft</button></div></div>`); continue; }
       out.push(plateHtml(plate, label));
     }
     // Platten auf Druckern, die es nicht mehr gibt
@@ -415,10 +415,11 @@
       <div class="ptop"><b>${label}</b><span class="ptag ${over ? 'over' : ''}">${over ? 'Zeit um – fertig?' : 'druckt'}</span>
         <span class="ptime num">${over ? `+${mins(-left)} Min.` : `noch ${Math.max(1, mins(left))} Min.`}</span></div>
       <div class="pbar"><i style="width:${pct.toFixed(1)}%"></i></div>
+      ${items.length ? '' : `<div class="own-note">${esc(pl.note || 'Eigener Druck')} · ohne Bestellung</div>`}
       <div class="plist">${items.map(i => `<div><span class="no">${ono(i.order)}</span><span class="nm">${esc(i.name)}</span><span class="vchip">${esc(label2(i.variant))}</span><button class="mini-btn" data-copy="${esc(i.name)}" title="Name kopieren">${I('copy')}</button></div>`).join('')}</div>
       <div class="pactions">
-        <a class="btn secondary" href="${genLink(label, items)}" target="kugelwerk-generator" title="Fertige 3MF-Datei für Bambu Studio erzeugen">${I('download')} 3D-Datei</a>
-        <a class="btn secondary" href="${genLink(label, items, 'laser')}" target="kugelwerk-laser" title="SVG-Datei für den Laser (LightBurn) erzeugen">${I('download')} Laser</a>
+        ${items.length ? `<a class="btn secondary" href="${genLink(label, items)}" target="kugelwerk-generator" title="Fertige 3MF-Datei für Bambu Studio erzeugen">${I('download')} 3D-Datei</a>
+        <a class="btn secondary" href="${genLink(label, items, 'laser')}" target="kugelwerk-laser" title="SVG-Datei für den Laser (LightBurn) erzeugen">${I('download')} Laser</a>` : ''}
         <button class="btn pine" data-finish="${pl.id}">${I('check')} Druck fertig</button>
         <button class="btn secondary" data-time="${pl.id}" title="Restzeit anpassen">${I('clock')} Zeit ändern</button>
         <button class="btn secondary" data-abort="${pl.id}" title="Abbrechen – Kugeln zurück in die Warteschlange">${I('undo')}</button>
@@ -498,8 +499,14 @@
       if (ok) autoSelect();
       S.busy = false; render();
     });
+    on('[data-own]', async el => {
+      const v = await dialog({ title: `Eigener Druck auf Drucker ${el.dataset.own}`, text: 'Der Drucker druckt etwas ohne Bestellung (z. B. Testdruck). Wie viele Minuten läuft er noch? Er zählt dann als belegt – die Wartezeiten passen sich an.', input: { type: 'number', value: 25 }, ok: 'Starten' });
+      if (v != null && +v > 0) act('admin_start_own_plate', { p_printer: +el.dataset.own, p_minutes: Math.round(+v), p_note: 'Eigener Druck' }, `Drucker ${el.dataset.own}: eigener Druck, noch ${Math.round(+v)} Min.`);
+    });
     on('[data-finish]', async el => {
       const id = el.dataset.finish;
+      const own = !S.data.orders.some(o => (o.items || []).some(i => i.plate_id === id));
+      if (own) { act('admin_finish_plate', { p_plate: id }, 'Drucker wieder frei'); return; }
       if (await act('admin_finish_plate', { p_plate: id })) toast('Platte fertig – Kunden sehen „Abholbereit“', false, () => act('admin_reopen_plate', { p_plate: id }, 'Zurück im Druck'));
     });
     on('[data-copy]', async el => {
