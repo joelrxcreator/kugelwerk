@@ -97,28 +97,36 @@ def plakat(c, pe, pm, ab):
     cx = PW / 2
     c.setFillColor(CREME); c.rect(0, 0, PW, PH, stroke=0, fill=1)
 
-    # ---------------- obere Hälfte: Logo, Überschrift, Foto
+    # ---------------- obere Hälfte: Logo, Überschrift, Motive (kein Foto – die echten Kugeln hängen daneben am Baum)
     bz.logo(c, M, Y(12 + 13), 13 * mm)
     k = 'PERSONALISIERT  ·  3D-GEDRUCKT  ·  LIVE HIER AM STAND'
-    bz.text(c, k, cx, Y(38), 'Josefin-SemiBold', 13, OLIV_HELL, 'c', 2.2)
+    bz.text(c, k, cx, Y(46), 'Josefin-SemiBold', 13, OLIV_HELL, 'c', 2.2)
     t1 = 'Weihnachtskugeln'
     s1 = passend(t1, 'Italiana', PW - 2 * M - 10 * mm, 120)
-    bz.text(c, t1, cx, Y(70), 'Italiana', s1, OLIV, 'c')
+    bz.text(c, t1, cx, Y(80), 'Italiana', s1, OLIV, 'c')
     # Pinselstrich hinter der Unterzeile
     t2 = 'MIT DEINEM NAMEN'
     s2 = 34; w2 = breite(t2, 'Josefin-Bold', s2, 5)
-    c.drawImage(os.path.join(REPO, 'img', 'brush.png'), cx - w2 / 2 - 10 * mm, Y(93), w2 + 20 * mm, 17 * mm, mask='auto')
-    bz.text(c, t2, cx, Y(86), 'Josefin-Bold', s2, OLIV, 'c', 5)
-    fh = Y(99) - (NAHT + FREI); fw = min(fh * 1.62, PW - 2 * M)   # Platz zwischen Unterzeile und Naht
-    foto(c, cx - fw / 2, NAHT + FREI, fw, fh, 6 * mm)
+    c.drawImage(os.path.join(REPO, 'img', 'brush.png'), cx - w2 / 2 - 10 * mm, Y(103), w2 + 20 * mm, 17 * mm, mask='auto')
+    bz.text(c, t2, cx, Y(96), 'Josefin-Bold', s2, OLIV, 'c', 5)
+    # Motive groß
+    ym = 128
+    bz.text(c, 'WÄHLE DEIN MOTIV', cx, Y(ym), 'Josefin-Bold', 15, OLIV_HELL, 'c', 4)
+    mp = (PW - 2 * M) / 5
+    for i, (_, label, teile) in enumerate(bz.MOTIVE):
+        mx = M + mp * i + mp / 2
+        c.setFillColor(white); c.setStrokeColor(BEIGE); c.setLineWidth(1.2)
+        c.circle(mx, Y(ym + 26), 20 * mm, stroke=1, fill=1)
+        bz.motiv(c, teile[0], mx, Y(ym + 26), 24 * mm)
+        bz.text(c, label, mx, Y(ym + 58), 'Josefin-SemiBold', 17, OLIV, 'c')
 
     # ---------------- untere Hälfte
     oben = (PH - NAHT + FREI) / mm          # mm von oben, wo die untere Hälfte anfängt
     # Preis (links) + Spende (rechts) in einer Reihe
     bx, bw = M, 120 * mm
-    bh = 54 * mm; by = Y(oben + 54)
+    bh = 58 * mm; by = Y(oben + 58)
     runde_box(c, bx, by, bw, bh, 5 * mm, OLIV)
-    bz.text(c, '%s €' % pe, bx + bw / 2, by + 23 * mm, 'Josefin-Bold', 78, white, 'c')
+    bz.text(c, '%s €' % pe, bx + bw / 2, by + 25 * mm, 'Josefin-Bold', 84, white, 'c')
     bz.text(c, 'PRO KUGEL', bx + bw / 2, by + 15 * mm, 'Josefin-SemiBold', 14, BEIGE, 'c', 3)
     c.setStrokeColor(HexColor('#6b6d52')); c.setLineWidth(0.8)
     c.line(bx + 12 * mm, by + 11.5 * mm, bx + bw - 12 * mm, by + 11.5 * mm)
@@ -137,7 +145,7 @@ def plakat(c, pe, pm, ab):
         yy -= (6.5 if g < 20 else 8.5) * mm
 
     # So geht's – 3 Schritte
-    ys = oben + 54 + 11
+    ys = oben + 58 + 14
     bz.text(c, 'SO GEHT ES', cx, Y(ys), 'Josefin-Bold', 15, OLIV_HELL, 'c', 4)
     schritte = [
         ('Bestellen', ['QR-Code scannen', 'oder Bestellzettel', 'ausfüllen']),
@@ -150,27 +158,18 @@ def plakat(c, pe, pm, ab):
         nummer(c, mx, Y(ys + 13), 7 * mm, i + 1)
         bz.text(c, titel, mx, Y(ys + 29), 'Josefin-Bold', 24, OLIV, 'c')
         for j, u in enumerate(unter):
-            bz.text(c, u, mx, Y(ys + 36 + j * 6), 'Josefin', 14, OLIV, 'c')
+            bz.text(c, u, mx, Y(ys + 37 + j * 6.5), 'Josefin', 15, OLIV, 'c')
         if i < 2:
             c.setStrokeColor(BEIGE); c.setLineWidth(1.5)
             c.line(M + sp * (i + 1) - 6 * mm, Y(ys + 13), M + sp * (i + 1) + 6 * mm, Y(ys + 13))
 
     # Wartezeit (mittel)
-    yw = ys + 59
+    yw = ys + 66
     t = 'Druckzeit: ca. 20 Min. für 1 Kugel  ·  ca. 50 Min. für 4 Kugeln'
     g = 15; w = breite(t, 'Josefin-SemiBold', g)
     runde_box(c, cx - w / 2 - 16 * mm, Y(yw + 6), w + 26 * mm, 12 * mm, 6 * mm, white, BEIGE)
     uhr(c, cx - w / 2 - 7 * mm, Y(yw), 3 * mm, OLIV)
     bz.text(c, t, cx + 3 * mm, Y(yw + 1.8), 'Josefin-SemiBold', g, OLIV, 'c')
-
-    # Motive
-    ym = yw + 14
-    bz.text(c, 'WÄHLE DEIN MOTIV', cx, Y(ym), 'Josefin-Bold', 12, OLIV_HELL, 'c', 3)
-    mp = (PW - 2 * M - 20 * mm) / 5
-    for i, (_, label, teile) in enumerate(bz.MOTIVE):
-        mx = M + 10 * mm + mp * i + mp / 2
-        bz.motiv(c, teile[0], mx, Y(ym + 11), 13 * mm)
-        bz.text(c, label, mx, Y(ym + 23), 'Josefin-SemiBold', 12, OLIV, 'c')
 
     # kleine Hinweise
     hinweise = [
@@ -178,7 +177,7 @@ def plakat(c, pe, pm, ab):
         'Ein Name pro Kugel (bis 16 Zeichen) · Den Status deiner Bestellung siehst du live auf dem Handy.',
     ]
     for j, h in enumerate(hinweise):
-        bz.text(c, h, cx, Y(PH / mm - M / mm - 6 + j * 5.2), 'Josefin', passend(h, 'Josefin', PW - 2 * M, 10.5), OLIV_HELL, 'c')
+        bz.text(c, h, cx, Y(PH / mm - M / mm - 9 + j * 6), 'Josefin', passend(h, 'Josefin', PW - 2 * M, 12), OLIV_HELL, 'c')
 
 
 def main():
