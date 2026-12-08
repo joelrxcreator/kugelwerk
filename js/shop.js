@@ -85,6 +85,9 @@
     if (c === 'note_limit') return 'Du hast schon viele Nachrichten geschickt – bitte komm kurz zum Stand.';
     if (c === 'note_wait') return 'Bitte kurz warten, bevor du noch eine Nachricht schickst.';
     if (c === 'note_closed') return 'Zu dieser Bestellung kannst du keine Nachricht mehr schicken.';
+    if (c === 'contact_name') return 'Bitte gib deinen Namen an.';
+    if (c === 'contact_email') return 'Die E-Mail-Adresse sieht nicht richtig aus.';
+    if (c === 'contact_missing') return 'Bitte gib eine E-Mail-Adresse oder Telefonnummer an.';
     if (c === 'busy') return 'Gerade ist sehr viel los – bitte in einer Minute nochmal.';
     if (c.startsWith('bad_name')) return 'Bitte prüfe die Namen (nur Buchstaben, max. 16 Zeichen).';
     if (c.startsWith('bad_variant')) return 'Ein Motiv ist gerade nicht verfügbar – bitte ein anderes wählen.';
@@ -108,11 +111,12 @@
     const open = S.orders.filter(o => ['unbezahlt', 'bezahlt', 'fertig'].includes(o.status));
     if (S.view === 'shop' && open.length) {
       const o = open[0];
-      const lbl = o.status === 'fertig' ? 'Abholbereit!' : o.status === 'unbezahlt' ? 'Jetzt bezahlen' : (o.number ? `Bestellung ${nr(o.number)}` : 'Meine Bestellung');
+      const lbl = o.status === 'fertig' ? (after() || o.late ? 'Fertig!' : 'Abholbereit!') : o.status === 'unbezahlt' ? 'Jetzt bezahlen' : (o.number ? `Bestellung ${nr(o.number)}` : 'Meine Bestellung');
       el.innerHTML = `<button class="chip ${o.status !== 'bezahlt' ? 'solid' : ''}" id="toOrder">${I('package')}${esc(open.length > 1 ? 'Meine Bestellungen' : lbl)}</button>`;
       $('#toOrder').onclick = () => open.length > 1 ? go('list') : go('order', o.token);
     } else if (S.info && S.view === 'shop') {
-      el.innerHTML = !S.info.accepting ? `<span class="chip">Pause</span>`
+      el.innerHTML = after() ? `<span class="chip">Nachbestellen</span>`
+        : !S.info.accepting ? `<span class="chip">Pause</span>`
         : S.info.sold_out ? `<span class="chip">Heute ausgebucht</span>`
         : onlyLater() ? `<span class="chip">Abholung ${esc(laterTxt(S.info.next_open, { short: true }))}</span>`
         : `<span class="chip live">ca. ${S.info.wait_minutes} Min.</span>`;
@@ -135,10 +139,14 @@
   // ---------- Wartezeit schon vor dem Bestellen ----------
   const etaCache = {};   // Anzahl Kugeln -> { eta, too_late }
   const direct = () => !!(S.info && S.info.direct_order);
+  // Nach dem Markt: Nachbestellen mit Kontaktdaten, Bezahlen freiwillig (Schalter im Backoffice)
+  const after = () => !!(S.info && S.info.after_market);
+  const contactMail = () => (S.info && S.info.contact_email) || mail();
+  const mailLink = () => `<a href="mailto:${esc(contactMail())}">${esc(contactMail())}</a>`;
   function updateWait() {
     const el = $('#waitCard'); if (!el) return;
     const i = S.info;
-    if (!i || !canOrder()) { el.innerHTML = ''; return; }
+    if (!i || !canOrder() || after()) { el.innerHTML = ''; return; }
     if (onlyLater()) {
       el.innerHTML = `<div class="wait-card later">
           <div class="wc-main"><small><span class="live-dot"></span>Heute ausgebucht</small><b>Abholung ${laterTxt(i.next_open, { short: true }).startsWith('morgen') ? 'morgen' : esc(weekday(i.next_open))}</b></div>
@@ -160,10 +168,11 @@
   function updateDockEta(force = false) {
     const el = $('#dockEta'); if (!el) return;
     const n = S.draft.length, i = S.info;
-    const key = n + '|' + (i ? i.eta + i.accepting + i.sold_out + i.today_full + i.next_day : '');
+    const key = n + '|' + (i ? i.eta + i.after_market + i.accepting + i.sold_out + i.today_full + i.next_day : '');
     if (!force && key === dockEtaKey) return;
     dockEtaKey = key;
     if (!i || !canOrder()) { el.textContent = ''; el.className = 'dock-eta'; return; }
+    if (after()) { el.textContent = ' · Richtwert, freiwillig'; el.className = 'dock-eta'; return; }
     const show = e => {
       if (e.too_late && i.next_day) { el.textContent = ` · Abholung ${laterTxt(i.next_open, { short: true })}`; el.className = 'dock-eta'; }
       else if (e.too_late) { el.textContent = ' · heute nicht mehr machbar'; el.className = 'dock-eta late'; }
@@ -225,9 +234,18 @@
     faithObs = faithObs || new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); faithObs.unobserve(e.target); } }), { threshold: .6 });
     faithObs.observe(row);
   }
+  // Kasten ganz oben, solange „Nach dem Markt“ an ist
+  function afterCard() {
+    const acc = S.info.accepting;
+    return `<section class="after-card" aria-label="Weihnachtsmarkt vorbei">
+        <div class="ac-head">${I('gift')}<h2>Der Weihnachtsmarkt ist vorbei</h2></div>
+        <p>Danke für euren Besuch! ${acc ? 'Du möchtest trotzdem noch Namenskugeln? Einfach unten gestalten und mit deinen Kontaktdaten <b>nachbestellen</b> – ich melde mich bei dir.' : 'Gerade nehme ich keine Nachbestellungen an.'}</p>
+        <p class="ac-mail">${I('pencil')}<span>Fragen, oder deine Kugel vom Markt noch nicht abgeholt? Schreib mir:<br>${mailLink()}</span></p>
+      </section>`;
+  }
   function renderShop() {
-    const info = S.info, p = priceFor(1);
-    app.innerHTML = `
+    const info = S.info, p = priceFor(1), am = after();
+    app.innerHTML = `${am ? afterCard() : ''}
       <section class="hero">
         <div class="brush" aria-label="Lohmarer Familien- und Kunsthandwerker Weihnachtsmarkt">
           <div class="l1">Lohmarer</div>
@@ -236,18 +254,20 @@
         </div>
         <div class="hero-media">
           <img src="img/hero.jpg?v=2" alt="Weiße 3D-gedruckte Weihnachtskugeln mit Namen am Tannenbaum" onerror="this.remove()">
-          <span class="hero-badge"><span class="dot"></span>Live hier am Stand 3D-gedruckt</span>
+          <span class="hero-badge"><span class="dot"></span>${am ? 'In Lohmar 3D-gedruckt' : 'Live hier am Stand 3D-gedruckt'}</span>
         </div>
         <h1>Deine Baumkugel<br>mit deinem Namen</h1>
-        <p class="lead">Name eingeben, Motiv wählen – wir drucken sie dir direkt hier am Stand.</p>
+        <p class="lead">${am ? 'Name eingeben, Motiv wählen, nachbestellen – ich drucke sie dir und melde mich wegen der Übergabe.' : 'Name eingeben, Motiv wählen – wir drucken sie dir direkt hier am Stand.'}</p>
         <div class="price-row">
-          <span class="pill">${eur(p.info.price_single)} pro Kugel</span>
-          <span class="pill beige">ab ${p.info.bulk_from} Stück nur ${eur(p.info.price_bulk)}</span>
+          ${am ? `<span class="pill">Bezahlen freiwillig</span>
+          <span class="pill beige">Richtwert ${eur(p.info.price_single)} · ab ${p.info.bulk_from} Stück ${eur(p.info.price_bulk)}</span>`
+          : `<span class="pill">${eur(p.info.price_single)} pro Kugel</span>
+          <span class="pill beige">ab ${p.info.bulk_from} Stück nur ${eur(p.info.price_bulk)}</span>`}
         </div>
         <div id="waitCard"></div>
-        <p class="charity">${I('heart')}<span>Der gesamte Gewinn wird für eine Mädchenstation in Kenia verwendet.</span></p>
-        ${info && !info.accepting ? `<div class="note-box warn">${I('clock')}<span>Gerade nehmen wir keine neuen Bestellungen an. Du kannst deine Kugel schon gestalten – schau gleich nochmal vorbei.</span></div>` : ''}
-        ${info && info.accepting && info.sold_out ? `<div class="note-box warn">${I('clock')}<span>Für heute sind leider alle Druckplätze vergeben – unsere Drucker schaffen bis Marktende keine weiteren Kugeln. Danke für dein Verständnis!</span></div>` : ''}
+        ${am ? '' : `<p class="charity">${I('heart')}<span>Der gesamte Gewinn wird für eine Mädchenstation in Kenia verwendet.</span></p>`}
+        ${am ? '' : info && !info.accepting ? `<div class="note-box warn">${I('clock')}<span>Gerade nehmen wir keine neuen Bestellungen an. Du kannst deine Kugel schon gestalten – schau gleich nochmal vorbei.</span></div>` : ''}
+        ${!am && info && info.accepting && info.sold_out ? `<div class="note-box warn">${I('clock')}<span>Für heute sind leider alle Druckplätze vergeben – unsere Drucker schaffen bis Marktende keine weiteren Kugeln. Danke für dein Verständnis!</span></div>` : ''}
       </section>
 
       <div class="section-title"><h2>Deine Kugeln</h2><span id="countLbl"></span></div>
@@ -258,13 +278,16 @@
       <section class="how" aria-label="So funktioniert's">
         <div class="eyebrow" style="margin:0 4px 2px">So einfach geht's</div>
         <div class="how-step"><span class="n">1</span><div><b>Gestalten</b><small>Namen eingeben und Motiv wählen</small></div></div>
-        ${direct() ? `<div class="how-step"><span class="n">2</span><div><b>Direkt bestellen</b><small>Wir drucken sofort los – kein Anstellen an der Kasse</small></div></div>`
+        ${am ? `<div class="how-step"><span class="n">2</span><div><b>Nachbestellen</b><small>Mit deinem Namen und deiner E-Mail oder Telefonnummer</small></div></div>
+        <div class="how-step"><span class="n">3</span><div><b>Ich melde mich bei dir</b><small>Wir sprechen die Übergabe ab. Bezahlen ist freiwillig – auf Spendenbasis.</small></div></div>`
+        : `${direct() ? `<div class="how-step"><span class="n">2</span><div><b>Direkt bestellen</b><small>Wir drucken sofort los – kein Anstellen an der Kasse</small></div></div>`
           : `<div class="how-step"><span class="n">2</span><div><b>An der Kasse bezahlen</b><small>Bestellung am Handy zeigen – dort scannst du kurz unseren Code</small></div></div>`}
-        <div class="how-step"><span class="n">3</span><div><b>${direct() ? 'Abholen &amp; bezahlen' : 'Wir drucken, du holst ab'}</b><small>${direct() ? 'Hier siehst du live, wann deine Kugel fertig ist – bezahlt wird bei der Abholung' : 'Hier siehst du live, wann deine Kugel fertig ist'}</small></div></div>
+        <div class="how-step"><span class="n">3</span><div><b>${direct() ? 'Abholen &amp; bezahlen' : 'Wir drucken, du holst ab'}</b><small>${direct() ? 'Hier siehst du live, wann deine Kugel fertig ist – bezahlt wird bei der Abholung' : 'Hier siehst du live, wann deine Kugel fertig ist'}</small></div></div>`}
       </section>
 
       <footer class="foot">
-        <div class="times"><div>Sa. 05.12. 15:30–21:00 Uhr<br>So. 06.12. 12:00–18:00 Uhr</div><span class="bar"></span><div>Kirchstraße<br>53797 Lohmar</div></div>
+        ${am ? `<div class="times"><div>Weihnachtsmarkt vorbei<br>Kontakt per E-Mail</div><span class="bar"></span><div>${mailLink()}</div></div>`
+        : `<div class="times"><div>Sa. 05.12. 15:30–21:00 Uhr<br>So. 06.12. 12:00–18:00 Uhr</div><span class="bar"></span><div>Kirchstraße<br>53797 Lohmar</div></div>`}
         <div class="links"><button id="lookupBtn">Status nachschauen</button><button id="privacyBtn">Datenschutz</button><button id="imprintBtn">Impressum</button></div>
         <img class="mbg" src="img/mbg-logo.svg" alt="MBG Lohmar">
       </footer>`;
@@ -401,6 +424,7 @@
   function updateBulkHint() {
     const el = $('#bulkHint'); if (!el) return;
     const p = priceFor(S.draft.length);
+    if (after()) { el.innerHTML = `<span class="tag">Freiwillig</span><span>Bezahlen auf Spendenbasis – Richtwert ${eur(p.info.price_single)} pro Kugel, ab ${p.info.bulk_from} Stück ${eur(p.info.price_bulk)}.</span>`; return; }
     el.innerHTML = p.bulk
       ? `<span class="tag">Mengenpreis</span><span>Du zahlst nur <b>${eur(p.each)}</b> pro Kugel.</span>`
       : `<span class="tag">Tipp</span><span>Noch <b>${p.need} ${p.need === 1 ? 'Kugel' : 'Kugeln'}</b>, dann kostet jede nur ${eur(p.info.price_bulk)}.</span>`;
@@ -412,7 +436,7 @@
     const n = S.draft.length, p = priceFor(n);
     $('#dockLabel').textContent = n === 1 ? '1 Kugel' : `${n} Kugeln`;
     $('#dockTotal').textContent = eur(p.total);
-    const st = $('#dockStrike'); st.hidden = !p.bulk; st.textContent = eur(p.full);
+    const st = $('#dockStrike'); st.hidden = !p.bulk || after(); st.textContent = eur(p.full);
     const btn = $('#dockBtn'); btn.disabled = !canOrder(); btn.textContent = 'Weiter'; btn.onclick = openCheckout;
     updateBulkHint(); updateDockEta();
   }
@@ -451,6 +475,7 @@
     if (missing >= 0) { if (missing !== S.active) { S.active = missing; renderCards(); } markMissing(); return; }
     const mehrere = S.draft.findIndex(it => mehrereNamen(it.name));
     if (mehrere >= 0) { if (mehrere !== S.active) { S.active = mehrere; renderCards(); } markMissing(mehrereTxt(S.draft[mehrere].name)); return; }
+    if (after()) return openLateCheckout();
     const n = S.draft.length, p = priceFor(n), dir = direct(), sendTxt = dir ? 'Jetzt verbindlich bestellen' : 'Bestellung vormerken';
     const sh = sheet(`
       <h3>Alles richtig?</h3>
@@ -507,6 +532,52 @@
     };
   }
 
+  // Nach dem Markt: Kontaktdaten statt Kasse, Bezahlen freiwillig
+  function openLateCheckout() {
+    const n = S.draft.length, p = priceFor(n), c = store.get('kw.contact', {}) || {};
+    const sh = sheet(`
+      <h3>Alles richtig?</h3>
+      <p class="sub">Bitte prüfe die Schreibweise – genau so wird gedruckt.</p>
+      <div class="lines">${S.draft.map(it => `<div class="line">${motif(it.variant)}<span class="nm"><span class="scr">${esc(it.name)}</span><small>Schreibweise: ${esc(it.name)}${lowerStart(it.name) ? ' · <b class="warn-txt">beginnt klein</b>' : ''}</small></span><span class="vr">${esc(labelOf(it.variant))}</span></div>`).join('')}</div>
+      <div class="total"><span>${n === 1 ? '1 Kugel' : `${n} Kugeln`} · Richtwert</span><b class="num">${eur(p.total)}</b></div>
+      <div class="note">${I('wallet')}<span><b>Bezahlen ist freiwillig</b> – auf Spendenbasis. Wenn du etwas geben möchtest, gerne bei der Übergabe.</span></div>
+      <div class="eyebrow" style="margin:18px 2px 8px">Wie erreiche ich dich?</div>
+      <div class="contact-form">
+        <label><span>Dein Name *</span><input id="cName" class="input" type="text" autocomplete="name" maxlength="60" placeholder="Vor- und Nachname" value="${esc(c.name || '')}"></label>
+        <label><span>E-Mail</span><input id="cMail" class="input" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="120" placeholder="name@beispiel.de" value="${esc(c.email || '')}"></label>
+        <label><span>oder Telefon / WhatsApp</span><input id="cPhone" class="input" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" placeholder="0171 …" value="${esc(c.phone || '')}"></label>
+        <label><span>Nachricht (freiwillig)</span><textarea id="cNote" class="input" rows="2" maxlength="300" placeholder="z. B. wann/wo die Übergabe passt"></textarea></label>
+        <p class="contact-hint" id="cHint">* Name und E-Mail <b>oder</b> Telefon – nur damit ich mich wegen der Übergabe melden kann.</p>
+      </div>
+      <button class="btn block" id="sendBtn">Jetzt nachbestellen</button>
+      <button class="btn ghost block" data-close>Nochmal ändern</button>`);
+    const btn = $('#sendBtn', sh.el), v = id => $(id, sh.el).value.trim();
+    const hint = $('#cHint', sh.el);
+    const bad = (sel, msg) => { const el = $(sel, sh.el); el.classList.add('invalid'); el.focus(); hint.textContent = msg; hint.classList.add('err'); };
+    sh.el.querySelectorAll('.contact-form .input').forEach(i => i.oninput = () => { i.classList.remove('invalid'); hint.classList.remove('err'); });
+    btn.onclick = async () => {
+      const contact = { name: v('#cName'), email: v('#cMail'), phone: v('#cPhone'), note: v('#cNote') };
+      if (contact.name.length < 2) return bad('#cName', 'Bitte gib deinen Namen an.');
+      if (contact.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contact.email)) return bad('#cMail', 'Die E-Mail-Adresse sieht nicht richtig aus.');
+      if (!contact.email && contact.phone.replace(/\D/g, '').length < 6) return bad('#cMail', 'Bitte gib eine E-Mail-Adresse oder Telefonnummer an.');
+      if (S.busy) return; S.busy = true;
+      btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Wird bestellt …';
+      try {
+        const res = await rpc('create_order', { p_items: S.draft.map(it => ({ name: it.name, variant: it.variant })), p_contact: contact });
+        store.set('kw.contact', { name: contact.name, email: contact.email, phone: contact.phone });
+        S.tokens.unshift({ t: res.token, at: Date.now() }); saveTokens();
+        S.orders.unshift({ ...res.order, token: res.token });
+        S.draft = [{ name: '', variant: 'herzen' }]; S.active = 0; saveDraft();
+        sh.close(); go('order', res.token);
+        toast('Danke! Deine Nachbestellung ist angekommen.');
+      } catch (e) {
+        toast(errText(e), true);
+        if (e.code === 'not_accepting') loadInfo();
+        btn.disabled = false; btn.textContent = 'Jetzt nachbestellen';
+      } finally { S.busy = false; }
+    };
+  }
+
   // Anbieter / Verantwortlicher (E-Mail zusammengesetzt, damit Spam-Roboter sie schwerer finden)
   const OWNER = { name: 'Joel Reksius', street: 'Bonner Straße 35a', city: '53797 Lohmar' };
   const mail = () => ['jreksius', 'gmail.com'].join('@');
@@ -515,7 +586,8 @@
   function openPrivacy() {
     sheet(`<h3>Datenschutz</h3>
       <div class="legal">
-        <p>Wir speichern nur, was wir zum Drucken brauchen: die <b>Namen auf den Kugeln</b>, das gewählte Motiv und den Bestellstatus. Keine Konten, keine E-Mail, keine Telefonnummer, kein Tracking, keine Cookies.</p>
+        <p>Wir speichern nur, was wir zum Drucken brauchen: die <b>Namen auf den Kugeln</b>, das gewählte Motiv und den Bestellstatus. Keine Konten, kein Tracking, keine Cookies.</p>
+        <p>${after() ? '<b>Bei Nachbestellungen</b> (nach dem Markt) speichern wir zusätzlich deinen Namen, deine E-Mail-Adresse bzw. Telefonnummer und deine Nachricht – nur, um uns wegen der Übergabe bei dir zu melden. Diese Daten werden danach gelöscht und nicht weitergegeben.' : 'Am Markt brauchen wir keine E-Mail und keine Telefonnummer. Nur bei Nachbestellungen nach dem Markt fragen wir nach Kontaktdaten, um die Übergabe abzusprechen.'}</p>
         <p>Damit du deine Bestellung später wiederfindest, merkt sich <b>dein Browser</b> einen zufälligen Abholschlüssel. Andere können deine Bestellung nicht sehen.</p>
         <p>Die Bestelldaten liegen bei unserem Datenbank-Anbieter (Supabase, Server in Frankfurt) und werden <b>nach dem Weihnachtsmarkt gelöscht</b>. Zweck: Abwicklung deiner Bestellung (Art. 6 Abs. 1 lit. b DSGVO).</p>
         <p>Die Seite selbst liegt bei GitHub Pages (GitHub Inc.). Beim Aufruf verarbeitet GitHub technisch nötige Daten wie deine IP-Adresse, um die Seite auszuliefern und vor Missbrauch zu schützen. Schriften und Bilder liegen auf unserer Seite – es werden keine Inhalte von Google o. Ä. geladen.</p>
@@ -579,6 +651,10 @@
     app.querySelectorAll('.ocard').forEach(b => b.onclick = () => go('order', b.dataset.t));
   }
   function statusShort(o) {
+    if (o.late || after()) {
+      const m = { bezahlt: o.items.some(i => i.status === 'druck') ? 'Wird gerade gedruckt' : o.late ? 'Nachbestellt – in Arbeit' : 'In Arbeit', fertig: 'Fertig – Übergabe absprechen', abgeholt: o.late ? 'Übergeben' : 'Abgeholt' };
+      if (m[o.status]) return m[o.status];
+    }
     if (o.status === 'unbezahlt') return 'Noch nicht bezahlt';
     if (o.status === 'verfallen') return 'Reservierung abgelaufen';
     if (o.status === 'fertig') return o.pickup_later ? 'Schon fertig – abholbereit' : 'Abholbereit';
@@ -599,7 +675,7 @@
   function renderOrder(o) {
     $('#dock').hidden = true;
     const ph = phase(o);
-    document.title = ph === 'ready' ? `✓ Abholbereit ${nr(o.number)} · Namenskugeln` : ph === 'pay' ? 'Jetzt bezahlen · Namenskugeln' : `Bestellung ${o.number ? nr(o.number) : ''} · Namenskugeln`;
+    document.title = ph === 'ready' && !o.late ? `✓ Abholbereit ${nr(o.number)} · Namenskugeln` : ph === 'pay' ? 'Jetzt bezahlen · Namenskugeln' : `Bestellung ${o.number ? nr(o.number) : ''} · Namenskugeln`;
     const others = S.orders.filter(x => x.token !== o.token && ['unbezahlt', 'bezahlt', 'fertig'].includes(x.status)).length;
     const back = `<button class="btn ghost backlink" id="back">${I('chevronLeft')} ${others ? 'Alle Bestellungen' : 'Weitere Kugel bestellen'}</button>`;
     const fk = { pay: 'pay', gone: 'list', queue: 'wait', print: 'wait', ready: 'ready', done: 'done' }[ph];
@@ -647,10 +723,13 @@
   }
 
   function statusView(o, ph) {
-    const steps = [[o.collect ? 'Bestellt' : 'Bezahlt', 1], ['Warte­schlange', 2], ['Im Druck', 3], ['Abholbereit', 4]];
+    const lt = !!o.late, am = after() && !lt && ph !== 'done';   // am = Markt-Bestellung, aber Markt ist vorbei
+    const steps = [[lt || o.collect ? 'Bestellt' : 'Bezahlt', 1], ['Warte­schlange', 2], ['Im Druck', 3], [lt ? 'Fertig' : 'Abholbereit', 4]];
     const cur = { queue: 2, print: 3, ready: 4, done: 5 }[ph];
-    const later = o.pickup_later && ph !== 'done';
-    const lead = later ? `Abholung ${esc(laterTxt(o.pickup_from))} – zeig dann diese Seite am Stand.`
+    const later = o.pickup_later && ph !== 'done' && !after();
+    const lead = lt ? { queue: 'Ich melde mich bei dir, sobald sie fertig ist.', print: 'Ich melde mich bei dir, sobald sie fertig ist.', ready: 'Fertig! Ich melde mich wegen der Übergabe.', done: 'Danke & frohe Weihnachten!' }[ph]
+      : am ? 'Der Markt ist vorbei – schreib mir, dann klären wir die Übergabe.'
+      : later ? `Abholung ${esc(laterTxt(o.pickup_from))} – zeig dann diese Seite am Stand.`
       : { queue: 'Zeig diese Seite bei der Abholung.', print: 'Zeig diese Seite bei der Abholung.', ready: 'Komm vorbei und zeig diese Seite am Stand.', done: 'Danke & frohe Weihnachten!' }[ph];
     return `<div class="ticket">
         <div class="ticket-top">
@@ -661,12 +740,14 @@
         <div class="ticket-cut"></div>
         <div class="ticket-bottom"><div class="steps">${steps.map(([l, k]) => `<div class="step ${k < cur ? 'done' : k === cur ? 'now' : ''}"><span class="dot">${k < cur ? I('check') : ''}</span><span>${l}</span></div>`).join('')}</div></div>
       </div>
+      ${am ? `<div class="later-box">${I('info')}<span><b>Der Weihnachtsmarkt ist vorbei</b>Deine Kugel ist noch nicht bei dir? Schreib mir unten eine Nachricht mit deiner E-Mail oder Telefonnummer – oder direkt an ${mailLink()}. Dann klären wir die Übergabe.</span></div>` : ''}
       <div class="status-card" id="statusCard">${statusCard(o, ph)}</div>
       ${later ? `<div class="later-box">${I('info')}<span><b>Wichtig für ${esc(weekday(o.pickup_from))}</b>${o.pickup_until ? `Abholung ${spanTxt(o.pickup_from, o.pickup_until)} – bitte nicht später, dann endet der Markt. ` : ''}Merk dir deine Abholnummer <b class="num">${o.number ? nr(o.number) : ''}</b> – oder öffne einfach wieder diese Seite (gleiches Handy, gleicher Browser).</span></div>` : ''}
-      <div class="section-title" style="margin-top:28px"><h2 style="font-size:24px">Deine Kugeln</h2><span>${eur(o.total)} · ${o.collect ? 'noch offen' : 'bezahlt'}</span></div>
+      <div class="section-title" style="margin-top:28px"><h2 style="font-size:24px">Deine Kugeln</h2><span>${lt ? 'Bezahlen freiwillig' : `${eur(o.total)} · ${o.collect ? 'noch offen' : 'bezahlt'}`}</span></div>
       ${itemsLines(o)}
-      <div class="charity-card">${I('heart')}<div><b>Danke für deine Unterstützung!</b><span>Der gesamte Gewinn wird für eine Mädchenstation in Kenia verwendet.</span></div></div>
-      ${o.collect && ph !== 'done' ? `<div class="later-box">${I('wallet')}<span><b>Bezahlen bei der Abholung: ${eur(o.total)}</b>Bar oder mit Karte am Stand – zeig dabei einfach diese Seite.</span></div>` : ''}
+      ${lt ? (ph !== 'done' ? `<div class="later-box">${I('wallet')}<span><b>Bezahlen ist freiwillig</b>Auf Spendenbasis – Richtwert ${eur(o.total)}. Wenn du etwas geben möchtest, gerne bei der Übergabe.</span></div>` : '')
+        : `<div class="charity-card">${I('heart')}<div><b>Danke für deine Unterstützung!</b><span>Der gesamte Gewinn wird für eine Mädchenstation in Kenia verwendet.</span></div></div>`}
+      ${!lt && o.collect && ph !== 'done' ? `<div class="later-box">${I('wallet')}<span><b>Bezahlen bei der ${am ? 'Übergabe' : 'Abholung'}: ${eur(o.total)}</b>${am ? 'Bar, wenn wir uns sehen.' : 'Bar oder mit Karte am Stand – zeig dabei einfach diese Seite.'}</span></div>` : ''}
       ${o.can_cancel ? `<div class="pay-actions"><button class="btn ghost" id="cancelBtn">${I('undo')} Bestellung zurücknehmen</button></div><p class="cancel-note">Geht, solange der Druck noch nicht gestartet ist.</p>` : ''}
       ${ph !== 'done' ? noteBox(o) : ''}
       <div class="hint-box">${I('info')}<span>Du kannst diese Seite einfach schließen. Wenn du sie wieder öffnest, siehst du hier den aktuellen Stand.</span></div>
@@ -676,14 +757,34 @@
   function noteBox(o) {
     const ns = o.notes || [];
     return `<div class="note-card" id="noteCard">
-        <div class="nc-head">${I('pencil')}<span><b>Nachricht an den Stand</b>Tippfehler, falsches Motiv oder eine Frage? Schreib uns – wir sehen es sofort.</span></div>
+        <div class="nc-head">${I('pencil')}<span>${after()
+          ? (o.late ? '<b>Nachricht an mich</b>Tippfehler, falsches Motiv oder eine Frage? Schreib mir – ich sehe es sofort.'
+            : '<b>Nachricht an mich</b>Bitte mit deiner E-Mail oder Telefonnummer, damit ich dir antworten kann.')
+          : '<b>Nachricht an den Stand</b>Tippfehler, falsches Motiv oder eine Frage? Schreib uns – wir sehen es sofort.'}</span></div>
         ${ns.length ? `<div class="nc-list">${ns.map(n => `<div class="nc-msg"><p>${esc(n.body)}</p><small>${hhmm(n.at)} Uhr · ${n.seen ? `${I('check')} gelesen` : 'gesendet'}</small></div>`).join('')}</div>` : ''}
-        ${ns.length < 8 ? `<textarea id="noteIn" maxlength="300" rows="2" placeholder="z. B. „Bitte Sterne statt Herzen“"></textarea>
+        ${ns.length < 8 ? `<textarea id="noteIn" maxlength="300" rows="2" placeholder="${after() && !o.late ? 'z. B. „Bin erreichbar unter 0171 …“' : 'z. B. „Bitte Sterne statt Herzen“'}"></textarea>
         <button class="btn secondary block" id="noteBtn">Nachricht senden</button>` : ''}
       </div>`;
   }
 
   function statusCard(o, ph) {
+    if (o.late) {
+      const n2 = o.items.length > 1;
+      if (ph === 'queue') return `<div class="status-head"><div class="art">${queueArt()}</div><div>
+          <h2>Bestellung ist angekommen</h2><p>Ich drucke deine ${n2 ? 'Kugeln' : 'Kugel'} und melde mich bei dir, um die Übergabe abzusprechen.</p></div></div>`;
+      if (ph === 'print') return `<div class="status-head"><div class="art">${printerArt()}</div><div>
+          <h2>Wird gerade gedruckt</h2><p>Schicht für Schicht entsteht deine Kugel. Ich melde mich, sobald sie fertig ist.</p></div></div>`;
+      if (ph === 'ready') return `<div class="status-head"><div class="art">${readyArt()}</div><div>
+          <h2>Fertig!</h2><p>Deine ${n2 ? 'Kugeln sind' : 'Kugel ist'} fertig. Ich melde mich bei dir wegen der Übergabe.</p></div></div>`;
+      return `<div class="status-head"><div class="art">${doneArt()}</div><div><h2>Übergeben</h2><p>Viel Freude damit am Weihnachtsbaum!</p></div></div>`;
+    }
+    if (after() && ph !== 'done') {
+      // Markt-Bestellung, Markt vorbei: keine Uhrzeiten mehr
+      if (ph === 'ready') return `<div class="status-head"><div class="art">${readyArt()}</div><div>
+          <h2>Deine Kugel liegt bereit</h2><p>Schreib mir kurz, dann klären wir, wie sie zu dir kommt.</p></div></div>`;
+      return `<div class="status-head"><div class="art">${queueArt()}</div><div>
+          <h2>Noch in Arbeit</h2><p>Schreib mir kurz, dann melde ich mich, sobald sie fertig ist.</p></div></div>`;
+    }
     const etaTiles = () => {
       const m = o.eta ? minsUntil(o.eta) : null;
       return `<div class="eta-row"><div class="tile"><small>Abholung ca.</small><b>${o.eta ? hhmm(o.eta) + ' Uhr' : '–'}</b></div>
@@ -954,7 +1055,7 @@
   async function loadInfo() {
     try {
       const info = await rpc('public_info');
-      const sig = x => `${x.accepting}|${x.sold_out}|${x.today_full}|${x.next_day}|${x.direct_order}`;
+      const sig = x => `${x.accepting}|${x.sold_out}|${x.today_full}|${x.next_day}|${x.direct_order}|${x.after_market}|${x.contact_email}`;
       const before = S.info ? sig(S.info) : '';
       S.info = info;
       if (Array.isArray(info.variants) && info.variants.length) S.variants = info.variants;

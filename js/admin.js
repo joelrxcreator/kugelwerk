@@ -13,7 +13,15 @@
   const zno = z => 'Z' + z;
   // Nummer einer Bestellung: App-Bestellung #08, Zettel-Bestellung Z17
   const ono = o => o && o.slip ? zno(o.slip) : nr(o && o.number);
-  const PAID_BY = { backoffice: 'manuell', zettel: 'Zettel', direkt: 'direkt' };
+  const PAID_BY = { backoffice: 'manuell', zettel: 'Zettel', direkt: 'direkt', nachbestellt: 'Nachbestellung' };
+  // Nachbestellung (nach dem Markt): Kontaktdaten zum Melden
+  const isLate = o => o && o.paid_by === 'nachbestellt';
+  const waNr = p => { let d = String(p || '').replace(/[^\d+]/g, ''); if (d.startsWith('+')) d = d.slice(1); else if (d.startsWith('00')) d = d.slice(2); else if (d.startsWith('0')) d = '49' + d.slice(1); return d; };
+  const dayTime = d => new Date(d).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' });
+  const contactHtml = (o, full = false) => {
+    const c = o.contact; if (!c) return '';
+    return `<div class="contact-line"><b>${esc(c.name || '–')}</b>${c.email ? `<a href="mailto:${esc(c.email)}?subject=${encodeURIComponent('Deine Namenskugel ' + ono(o))}">${I('mail')} ${esc(c.email)}</a>` : ''}${c.phone ? `<a href="tel:${esc(c.phone.replace(/[^\d+]/g, ''))}">${I('phone')} ${esc(c.phone)}</a><a href="https://wa.me/${esc(waNr(c.phone))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}${c.note && full ? `<span class="contact-note">„${esc(c.note)}“</span>` : c.note ? `<span class="contact-note" title="${esc(c.note)}">„${esc(c.note.length > 70 ? c.note.slice(0, 68) + '…' : c.note)}“</span>` : ''}</div>`;
+  };
   const orderNotes = o => ((S.data && S.data.notes) || []).filter(n => n.order_id === o.id);
   const msgChip = o => { const ns = orderNotes(o); if (!ns.length) return ''; const un = ns.filter(n => !n.seen).length;
     return ` <button class="stchip st-msg ${un ? 'unread' : ''}" data-msgs="${o.id}" title="${esc(ns[ns.length - 1].body)}">${I('pencil')} ${un ? `${un} neue Nachricht${un > 1 ? 'en' : ''}` : 'Nachricht'}</button>`; };
@@ -297,6 +305,7 @@
       <span class="live ${stale ? 'off' : ''}">${stale ? 'Keine Verbindung' : 'Live'}</span>
       ${(() => { const un = (d.notes || []).filter(n => !n.seen).length; return `<button class="tbtn ${un ? 'msg-on' : ''}" id="msgBtn" title="Nachrichten von Kunden">${I('bell')} Nachrichten${un ? ` <span class="msg-badge">${un}</span>` : ''}</button>`; })()}
       <button class="tbtn ${st.notice ? 'notice-on' : ''}" id="noticeBtn" title="Hinweis für Kunden auf der Bestellseite">${I(st.notice ? 'alert' : 'info')} ${st.notice ? 'Hinweis aktiv' : 'Hinweis'}</button>
+      ${st.after_market ? `<button class="tbtn after-on" id="afterBtn" title="Nach dem Markt: Kunden können mit Kontaktdaten nachbestellen. Ausschalten in den Einstellungen.">${I('gift')} Nach dem Markt</button>` : ''}
       <button class="tbtn ${st.accepting ? 'on' : 'off'}" id="accBtn" title="Neue Bestellungen annehmen">${st.accepting ? 'Offen' : 'Pausiert'}</button>
       <div class="stepper" title="Zusätzliche Wartezeit für Kunden"><button id="exMinus" aria-label="5 Minuten weniger">−</button><span>${st.extra_minutes >= 0 ? '+' : ''}${st.extra_minutes} Min.</span><button id="exPlus" aria-label="5 Minuten mehr">+</button></div>
       <button class="tbtn icon" id="themeBtn" title="Hell / Dunkel umschalten">${I('moon')}</button>
@@ -325,7 +334,7 @@
         <div class="col-head"><h2>Abholbereit</h2><span class="count ${ready.length ? 'pine' : 'muted'}">${ready.length}</span></div>
         ${ready.length ? ready.map(o => readyHtml(o)).join('') : `<div class="empty">Noch nichts fertig.</div>`}
         ${done.length ? `<button class="sub-head ${S.showDone ? 'open' : ''}" id="tglDone">${I('chevronRight')} Erledigt (${done.length})</button>
-          ${S.showDone ? done.map(o => `<div class="done-row"><span class="no">${ono(o)}</span><span class="nm">${esc((o.items || []).map(i => i.name).join(', '))}</span><span class="stchip st-${o.status}">${o.status === 'storniert' ? 'storniert' : 'abgeholt ' + hhmm(o.picked_at)}</span><button class="btn secondary small" data-open="${o.id}">Details</button></div>`).join('') : ''}` : ''}
+          ${S.showDone ? done.map(o => `<div class="done-row"><span class="no">${ono(o)}</span><span class="nm">${esc((o.items || []).map(i => i.name).join(', '))}</span><span class="stchip st-${o.status}">${o.status === 'storniert' ? 'storniert' : isLate(o) ? 'übergeben ' + dayTime(o.picked_at) : 'abgeholt ' + hhmm(o.picked_at)}</span><button class="btn secondary small" data-open="${o.id}">Details</button></div>`).join('') : ''}` : ''}
       </section>
     </main>`;
     window.scrollTo(0, scrollY);
@@ -338,7 +347,8 @@
     if (!q) return '';
     const zq = q.match(/^z\s*-?\s*(\d+)$/);
     const hits = S.data.orders.filter(o => zq ? o.slip === parseInt(zq[1], 10)
-      : (o.number && String(o.number) === String(parseInt(q, 10))) || (o.slip && String(o.slip) === String(parseInt(q, 10))) || (o.items || []).some(i => i.name.toLowerCase().includes(q))).slice(0, 8);
+      : (o.number && String(o.number) === String(parseInt(q, 10))) || (o.slip && String(o.slip) === String(parseInt(q, 10))) || (o.items || []).some(i => i.name.toLowerCase().includes(q))
+      || (o.contact && [o.contact.name, o.contact.email, o.contact.phone].some(v => v && v.toLowerCase().includes(q)))).slice(0, 8);
     return `<div class="search-pop">${hits.length ? hits.map(o => `<button class="hit" data-open="${o.id}"><span class="no">${ono(o)}</span><span class="nm">${esc((o.items || []).map(i => i.name).join(', '))}</span><span class="stchip st-${o.status}">${STATUS[o.status] || o.status}</span></button>`).join('') : '<div class="hit none">Nichts gefunden</div>'}</div>`;
   }
 
@@ -383,7 +393,7 @@
   function queueCard(o) {
     return `<article class="ocard ${S.fresh.has(o.id) ? 'new' : ''} ${o.pickup_later ? 'later' : ''}">
       <div class="ohead">${o.items.some(i => i.status === 'wartet') ? `<button class="ono ono-sel ${o.items.filter(i => i.status === 'wartet').every(i => S.sel.has(i.id)) ? 'on' : ''}" data-selall="${o.id}" title="Ganze Bestellung für die Platte auswählen">${ono(o)}</button>` : `<span class="ono">${ono(o)}</span>`}
-        <div class="ometa"><b>${o.collect ? 'bestellt' : 'bezahlt'} ${hhmm(o.paid_at)}</b>${collectChip(o)}${msgChip(o)} · ${o.item_count} ${o.item_count === 1 ? 'Kugel' : 'Kugeln'} · ${eur(o.total)}<br>${o.pickup_later ? `<span class="stchip st-later">Abholung ${esc(laterLbl(o))}</span>` : `Kunde sieht: fertig ca. ${hhmm(o.eta)}`}${o.paid_by === 'backoffice' ? ' · manuell angelegt/bezahlt' : o.paid_by === 'zettel' ? ' · Papier-Zettel' : ''}</div>
+        <div class="ometa">${isLate(o) ? `<b>nachbestellt ${dayTime(o.paid_at)}</b>${msgChip(o)} · ${o.item_count} ${o.item_count === 1 ? 'Kugel' : 'Kugeln'} · freiwillig${contactHtml(o)}</div>` : `<b>${o.collect ? 'bestellt' : 'bezahlt'} ${hhmm(o.paid_at)}</b>${collectChip(o)}${msgChip(o)} · ${o.item_count} ${o.item_count === 1 ? 'Kugel' : 'Kugeln'} · ${eur(o.total)}<br>${o.pickup_later ? `<span class="stchip st-later">Abholung ${esc(laterLbl(o))}</span>` : `Kunde sieht: fertig ca. ${hhmm(o.eta)}`}${o.paid_by === 'backoffice' ? ' · manuell angelegt/bezahlt' : o.paid_by === 'zettel' ? ' · Papier-Zettel' : ''}</div>`}
         <button class="btn secondary small" data-open="${o.id}" title="Alle Möglichkeiten zu dieser Bestellung">Details</button>
       </div>
       <div class="items">${o.items.map(i => i.status === 'wartet' ? `
@@ -443,6 +453,12 @@
   }
 
   function readyHtml(o) {
+    if (isLate(o)) return `<article class="ocard"><div class="rcard">
+      <span class="ono">${ono(o)}</span>
+      <div class="names"><b>${esc((o.items || []).map(i => i.name).join(', '))}</b><small><span class="stchip st-fertig">fertig</span> <span class="stchip st-later">Nachbestellung</span>${msgChip(o)} seit ${dayTime(o.ready_at)} · melden &amp; Übergabe absprechen</small>${contactHtml(o)}</div>
+      <div class="ractions"><button class="btn secondary small" data-open="${o.id}">Details</button>
+      <button class="btn pine small" data-pick="${o.id}">${I('check')} Übergeben</button></div>
+    </div></article>`;
     return `<article class="ocard"><div class="rcard">
       <span class="ono">${ono(o)}</span>
       <div class="names"><b>${esc((o.items || []).map(i => i.name).join(', '))}</b><small><span class="stchip st-fertig">abholbereit</span>${collectChip(o)}${msgChip(o)}${o.pickup_later ? ` <span class="stchip st-later">holt ${esc(laterLbl(o))} ab</span>` : ''} seit ${hhmm(o.ready_at)} · ${eur(o.total)} · ${o.slip ? 'Abholschein ' + ono(o) + ' zeigen lassen' : 'Handy-Bestellseite zeigen lassen'}</small></div>
@@ -473,6 +489,7 @@
     on('#sndBtn', () => { S.sound = !S.sound; store.set('kw.sound', S.sound); if (S.sound) chime(); render(); });
     on('#setBtn', openSettings);
     on('#noticeBtn', openNotice);
+    on('#afterBtn', openSettings);
     on('#msgBtn', openMessages);
     on('[data-msgs]', el => openOrder(el.dataset.msgs));
     on('#waitBtn', openWaitCalc);
@@ -619,7 +636,7 @@
     if (o.status === 'bezahlt') A.push(['Als abholbereit markieren (ohne Druck)', 'fertig', 'secondary', 'Alle Kugeln dieser Bestellung gelten dann als fertig.']);
     if (o.collect && o.status !== 'storniert') A.push([`Als kassiert markieren (${eur(o.total)})`, 'kassiert', 'pine', 'Nur wenn der Kunde wirklich bezahlt hat.']);
     if (!o.collect && o.paid_by === 'direkt' && ['bezahlt', 'fertig'].includes(o.status)) A.push(['Doch noch nicht kassiert', 'unkassiert', 'secondary']);
-    if (o.status === 'fertig') { A.push([o.collect ? `Kassiert & abgeholt (${eur(o.total)})` : 'Als abgeholt markieren', 'abgeholt', 'pine']); A.push(['Zurück in die Warteschlange (nochmal drucken)', 'nachdrucken', 'secondary', 'Alle Kugeln dieser Bestellung kommen wieder in die Warteschlange.']); }
+    if (o.status === 'fertig') { A.push([o.collect ? `Kassiert & abgeholt (${eur(o.total)})` : isLate(o) ? 'Übergeben' : 'Als abgeholt markieren', 'abgeholt', 'pine']); A.push(['Zurück in die Warteschlange (nochmal drucken)', 'nachdrucken', 'secondary', 'Alle Kugeln dieser Bestellung kommen wieder in die Warteschlange.']); }
     if (o.status === 'abgeholt') A.push(['Zurück zu „Abholbereit“', 'zurueck', 'secondary']);
     if (o.status === 'storniert') A.push(['Wiederherstellen', 'zurueck', 'pine']);
     if (['unbezahlt', 'verfallen', 'bezahlt', 'fertig'].includes(o.status)) A.push(['Bestellung stornieren', 'storniert', 'danger-btn', 'Die Bestellung verschwindet aus den Listen. Unter „Erledigt“ kannst du sie wiederherstellen.']);
@@ -628,13 +645,14 @@
       <div class="drawer-body">
         <div class="od-status"><span class="stchip big st-${o.status}">${STATUS[o.status] || o.status}</span><b class="num">${eur(o.total)}</b></div>
         <div class="od-times">
-          <div><small>Vorgemerkt</small><b>${hhmm(o.created_at)}</b></div>
+          <div><small>${isLate(o) ? 'Nachbestellt' : 'Vorgemerkt'}</small><b>${isLate(o) ? dayTime(o.created_at) : hhmm(o.created_at)}</b></div>
           <div><small>Bezahlt</small><b>${o.paid_at ? hhmm(o.paid_at) + (PAID_BY[o.paid_by] ? ` (${PAID_BY[o.paid_by]})` : '') : '–'}</b></div>
           <div><small>${o.status === 'fertig' || o.status === 'abgeholt' ? 'Fertig' : 'Kunde sieht'}</small><b>${o.ready_at ? hhmm(o.ready_at) : o.eta ? 'ca. ' + hhmm(o.eta) : '–'}</b></div>
           <div><small>Abgeholt</small><b>${o.picked_at ? hhmm(o.picked_at) : '–'}</b></div>
         </div>
-        ${['unbezahlt', 'bezahlt', 'fertig'].includes(o.status) && (o.pickup_later || hasLaterDay()) ? `<div class="od-pickup">${I('gift')}<span>${o.pickup_later ? `Abholung <b>${esc(laterLbl(o))}</b>` : 'Abholung <b>heute</b>'}</span>
+        ${!isLate(o) && ['unbezahlt', 'bezahlt', 'fertig'].includes(o.status) && (o.pickup_later || hasLaterDay()) ? `<div class="od-pickup">${I('gift')}<span>${o.pickup_later ? `Abholung <b>${esc(laterLbl(o))}</b>` : 'Abholung <b>heute</b>'}</span>
           <button class="btn secondary small" id="odPickup">${o.pickup_later ? 'Doch heute abholen' : 'Auf ' + esc(nextLbl()) + ' verschieben'}</button></div>` : ''}
+        ${o.contact ? `<div class="group-title">Kontakt${isLate(o) ? ' · Bezahlen freiwillig (Richtwert ' + eur(o.total) + ')' : ''}</div><div class="od-contact">${contactHtml(o, true)}</div>` : ''}
         ${orderNotes(o).length ? `<div class="group-title">Nachrichten vom Kunden</div>
           <div class="od-notes">${orderNotes(o).slice().reverse().map(n => `<div class="od-note ${n.seen ? '' : 'unread'}"><p>${esc(n.body)}</p><small>${hhmm(n.at)} Uhr</small></div>`).join('')}</div>` : ''}
         <div class="group-title">Kugeln</div>
@@ -873,6 +891,13 @@
     dr.innerHTML = `
       <div class="drawer-head"><h2>Einstellungen</h2><button class="tbtn icon" data-x>${I('x')}</button></div>
       <div class="drawer-body">
+        <div class="group-title">Nach dem Markt</div>
+        <div class="group">
+          <div class="row"><div class="lbl"><b>Nach dem Markt (Nachbestellen)</b><small>Kundenseite zeigt oben „Der Weihnachtsmarkt ist vorbei“ und deine E-Mail. Kunden können weiter bestellen, aber nur mit Name + E-Mail oder Telefon. Bezahlen ist freiwillig (Spendenbasis), keine Wartezeit, keine Kasse. Für den nächsten Markt einfach <b>ausschalten</b> – dann läuft alles wie gewohnt.</small></div><button class="switch" role="switch" aria-checked="${!!st.after_market}" id="sAfter" aria-label="Nach dem Markt"></button></div>
+          <div class="row"><div class="lbl"><b>Kontakt-E-Mail auf der Kundenseite</b><small>Leer = E-Mail aus dem Impressum</small></div><input type="email" class="wide" id="sContact" value="${esc(st.contact_email || '')}" placeholder="wie im Impressum"></div>
+        </div>
+        <p style="color:var(--ink-3);font-size:13px;margin:8px 6px 0">„Offen/Pausiert“ oben gilt auch hier: Pausiert = keine Nachbestellungen, die E-Mail bleibt sichtbar.</p>
+
         <div class="group-title">Darstellung (nur Backoffice)</div>
         <div class="group"><div class="row"><div class="lbl"><b>Design</b><small>Die Kundenseite bleibt immer hell.</small></div>
           <div class="seg" role="radiogroup" aria-label="Design">${[['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']].map(([k, l]) => `<button role="radio" aria-checked="${getTheme() === k}" data-theme-set="${k}">${l}</button>`).join('')}</div></div></div>
@@ -955,6 +980,8 @@
     let nextDay = st.next_day !== false;
     $('#sNextDay', dr).onclick = e => { nextDay = !nextDay; e.currentTarget.setAttribute('aria-checked', nextDay); };
     let directOrd = !!st.direct_order;
+    let afterMk = !!st.after_market;
+    $('#sAfter', dr).onclick = e => { afterMk = !afterMk; e.currentTarget.setAttribute('aria-checked', afterMk); };
     $('#sDirect', dr).onclick = e => { directOrd = !directOrd; e.currentTarget.setAttribute('aria-checked', directOrd); };
     $('#saveSet', dr).onclick = async () => {
       const num = (id, d) => { const v = parseFloat($(id, dr).value); return isFinite(v) ? v : d; };
@@ -972,6 +999,8 @@
         opening: readClosing(dr, '[data-otime]'),
         next_day: nextDay,
         direct_order: directOrd,
+        after_market: afterMk,
+        contact_email: $('#sContact', dr).value.trim(),
         variants: vars
       };
       // Druckzeiten-Liste an "max pro Platte" anpassen
