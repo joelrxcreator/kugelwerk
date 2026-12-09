@@ -239,7 +239,7 @@
     const acc = S.info.accepting;
     return `<section class="after-card" aria-label="Weihnachtsmarkt vorbei">
         <div class="ac-head">${I('gift')}<h2>Der Weihnachtsmarkt ist vorbei</h2></div>
-        <p>Danke für euren Besuch! ${acc ? 'Du möchtest trotzdem noch Namenskugeln? Einfach unten gestalten und mit deinen Kontaktdaten <b>nachbestellen</b> – ich melde mich bei dir.' : 'Gerade nehme ich keine Nachbestellungen an.'}</p>
+        <p>Danke für euren Besuch! ${acc ? 'Du möchtest trotzdem noch Namenskugeln? Einfach unten gestalten und mit deinem Namen <b>nachbestellen</b> – ich melde mich bei dir.' : 'Gerade nehme ich keine Nachbestellungen an.'}</p>
         <p class="ac-mail">${I('pencil')}<span>Fragen, oder deine Kugel vom Markt noch nicht abgeholt? Schreib mir:<br>${mailLink()}</span></p>
       </section>`;
   }
@@ -278,7 +278,7 @@
       <section class="how" aria-label="So funktioniert's">
         <div class="eyebrow" style="margin:0 4px 2px">So einfach geht's</div>
         <div class="how-step"><span class="n">1</span><div><b>Gestalten</b><small>Namen eingeben und Motiv wählen</small></div></div>
-        ${am ? `<div class="how-step"><span class="n">2</span><div><b>Nachbestellen</b><small>Mit deinem Namen und deiner E-Mail oder Telefonnummer</small></div></div>
+        ${am ? `<div class="how-step"><span class="n">2</span><div><b>Nachbestellen</b><small>Mit deinem Namen – E-Mail oder Telefon gern dazu</small></div></div>
         <div class="how-step"><span class="n">3</span><div><b>Ich melde mich bei dir</b><small>Wir sprechen die Übergabe ab. Bezahlen ist freiwillig – auf Spendenbasis.</small></div></div>`
         : `${direct() ? `<div class="how-step"><span class="n">2</span><div><b>Direkt bestellen</b><small>Wir drucken sofort los – kein Anstellen an der Kasse</small></div></div>`
           : `<div class="how-step"><span class="n">2</span><div><b>An der Kasse bezahlen</b><small>Bestellung am Handy zeigen – dort scannst du kurz unseren Code</small></div></div>`}
@@ -544,10 +544,10 @@
       <div class="eyebrow" style="margin:18px 2px 8px">Wie erreiche ich dich?</div>
       <div class="contact-form">
         <label><span>Dein Name *</span><input id="cName" class="input" type="text" autocomplete="name" maxlength="60" placeholder="Vor- und Nachname" value="${esc(c.name || '')}"></label>
-        <label><span>E-Mail</span><input id="cMail" class="input" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="120" placeholder="name@beispiel.de" value="${esc(c.email || '')}"></label>
-        <label><span>oder Telefon / WhatsApp</span><input id="cPhone" class="input" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" placeholder="0171 …" value="${esc(c.phone || '')}"></label>
+        <label><span>E-Mail (freiwillig)</span><input id="cMail" class="input" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="120" placeholder="name@beispiel.de" value="${esc(c.email || '')}"></label>
+        <label><span>Telefon / WhatsApp (freiwillig)</span><input id="cPhone" class="input" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" placeholder="0171 …" value="${esc(c.phone || '')}"></label>
         <label><span>Nachricht (freiwillig)</span><textarea id="cNote" class="input" rows="2" maxlength="300" placeholder="z. B. wann/wo die Übergabe passt"></textarea></label>
-        <p class="contact-hint" id="cHint">* Name und E-Mail <b>oder</b> Telefon – nur damit ich mich wegen der Übergabe melden kann.</p>
+        <p class="contact-hint" id="cHint">* Nur der Name ist Pflicht. E-Mail oder Telefon helfen mir, mich wegen der Übergabe bei dir zu melden.</p>
       </div>
       <button class="btn block" id="sendBtn">Jetzt nachbestellen</button>
       <button class="btn ghost block" data-close>Nochmal ändern</button>`);
@@ -559,7 +559,6 @@
       const contact = { name: v('#cName'), email: v('#cMail'), phone: v('#cPhone'), note: v('#cNote') };
       if (contact.name.length < 2) return bad('#cName', 'Bitte gib deinen Namen an.');
       if (contact.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contact.email)) return bad('#cMail', 'Die E-Mail-Adresse sieht nicht richtig aus.');
-      if (!contact.email && contact.phone.replace(/\D/g, '').length < 6) return bad('#cMail', 'Bitte gib eine E-Mail-Adresse oder Telefonnummer an.');
       if (S.busy) return; S.busy = true;
       btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Wird bestellt …';
       try {
@@ -759,7 +758,7 @@
     return `<div class="note-card" id="noteCard">
         <div class="nc-head">${I('pencil')}<span>${after()
           ? (o.late ? '<b>Nachricht an mich</b>Tippfehler, falsches Motiv oder eine Frage? Schreib mir – ich sehe es sofort.'
-            : '<b>Nachricht an mich</b>Bitte mit deiner E-Mail oder Telefonnummer, damit ich dir antworten kann.')
+            : '<b>Nachricht an mich</b>Gern mit deiner E-Mail oder Telefonnummer, damit ich dir antworten kann.')
           : '<b>Nachricht an den Stand</b>Tippfehler, falsches Motiv oder eine Frage? Schreib uns – wir sehen es sofort.'}</span></div>
         ${ns.length ? `<div class="nc-list">${ns.map(n => `<div class="nc-msg"><p>${esc(n.body)}</p><small>${hhmm(n.at)} Uhr · ${n.seen ? `${I('check')} gelesen` : 'gesendet'}</small></div>`).join('')}</div>` : ''}
         ${ns.length < 8 ? `<textarea id="noteIn" maxlength="300" rows="2" placeholder="${after() && !o.late ? 'z. B. „Bin erreichbar unter 0171 …“' : 'z. B. „Bitte Sterne statt Herzen“'}"></textarea>

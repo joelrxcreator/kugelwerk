@@ -893,7 +893,7 @@
       <div class="drawer-body">
         <div class="group-title">Nach dem Markt</div>
         <div class="group">
-          <div class="row"><div class="lbl"><b>Nach dem Markt (Nachbestellen)</b><small>Kundenseite zeigt oben „Der Weihnachtsmarkt ist vorbei“ und deine E-Mail. Kunden können weiter bestellen, aber nur mit Name + E-Mail oder Telefon. Bezahlen ist freiwillig (Spendenbasis), keine Wartezeit, keine Kasse. Für den nächsten Markt einfach <b>ausschalten</b> – dann läuft alles wie gewohnt.</small></div><button class="switch" role="switch" aria-checked="${!!st.after_market}" id="sAfter" aria-label="Nach dem Markt"></button></div>
+          <div class="row"><div class="lbl"><b>Nach dem Markt (Nachbestellen)</b><small>Kundenseite zeigt oben „Der Weihnachtsmarkt ist vorbei“ und deine E-Mail. Kunden können weiter bestellen, Pflicht ist nur der Name, E-Mail/Telefon/Nachricht freiwillig. Bezahlen ist freiwillig (Spendenbasis), keine Wartezeit, keine Kasse. Für den nächsten Markt einfach <b>ausschalten</b> – dann läuft alles wie gewohnt.</small></div><button class="switch" role="switch" aria-checked="${!!st.after_market}" id="sAfter" aria-label="Nach dem Markt"></button></div>
           <div class="row"><div class="lbl"><b>Kontakt-E-Mail auf der Kundenseite</b><small>Leer = E-Mail aus dem Impressum</small></div><input type="email" class="wide" id="sContact" value="${esc(st.contact_email || '')}" placeholder="wie im Impressum"></div>
         </div>
         <p style="color:var(--ink-3);font-size:13px;margin:8px 6px 0">„Offen/Pausiert“ oben gilt auch hier: Pausiert = keine Nachbestellungen, die E-Mail bleibt sichtbar.</p>
