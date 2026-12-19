@@ -111,8 +111,8 @@
     const open = S.orders.filter(o => ['unbezahlt', 'bezahlt', 'fertig'].includes(o.status));
     if (S.view === 'shop' && open.length) {
       const o = open[0];
-      const lbl = o.status === 'fertig' ? (after() || o.late ? 'Fertig!' : 'Abholbereit!') : o.status === 'unbezahlt' ? 'Jetzt bezahlen' : (o.number ? `Bestellung ${nr(o.number)}` : 'Meine Bestellung');
-      el.innerHTML = `<button class="chip ${o.status !== 'bezahlt' ? 'solid' : ''}" id="toOrder">${I('package')}${esc(open.length > 1 ? 'Meine Bestellungen' : lbl)}</button>`;
+      const lbl = askOn(o) && !askReplied(o) ? 'Bitte melden' : o.status === 'fertig' ? (after() || o.late ? 'Fertig!' : 'Abholbereit!') : o.status === 'unbezahlt' ? 'Jetzt bezahlen' : (o.number ? `Bestellung ${nr(o.number)}` : 'Meine Bestellung');
+      el.innerHTML = `<button class="chip ${o.status !== 'bezahlt' || (askOn(o) && !askReplied(o)) ? 'solid' : ''}" id="toOrder">${I('package')}${esc(open.length > 1 ? 'Meine Bestellungen' : lbl)}</button>`;
       $('#toOrder').onclick = () => open.length > 1 ? go('list') : go('order', o.token);
     } else if (S.info && S.view === 'shop') {
       el.innerHTML = after() ? `<span class="chip">Nachbestellen</span>`
@@ -650,6 +650,7 @@
     app.querySelectorAll('.ocard').forEach(b => b.onclick = () => go('order', b.dataset.t));
   }
   function statusShort(o) {
+    if (askOn(o) && !askReplied(o)) return 'Bitte melde dich bei mir';
     if (o.late || after()) {
       const m = { bezahlt: o.items.some(i => i.status === 'druck') ? 'Wird gerade gedruckt' : o.late ? 'Nachbestellt – in Arbeit' : 'In Arbeit', fertig: 'Fertig – Übergabe absprechen', abgeholt: o.late ? 'Übergeben' : 'Abgeholt' };
       if (m[o.status]) return m[o.status];
@@ -678,10 +679,31 @@
     const others = S.orders.filter(x => x.token !== o.token && ['unbezahlt', 'bezahlt', 'fertig'].includes(x.status)).length;
     const back = `<button class="btn ghost backlink" id="back">${I('chevronLeft')} ${others ? 'Alle Bestellungen' : 'Weitere Kugel bestellen'}</button>`;
     const fk = { pay: 'pay', gone: 'list', queue: 'wait', print: 'wait', ready: 'ready', done: 'done' }[ph];
-    app.innerHTML = back + (ph === 'pay' ? payView(o) : ph === 'gone' ? goneView(o) : statusView(o, ph));
+    app.innerHTML = back + askBox(o, ph) + (ph === 'pay' ? payView(o) : ph === 'gone' ? goneView(o) : statusView(o, ph));
     if (fk && fk !== 'list') faith(fk, ph === 'pay' ? '.pay-steps' : '#statusCard');
     $('#back').onclick = () => others ? go('list') : go('shop');
     bindOrder(o);
+    const aw = $('#askWrite');
+    if (aw) aw.onclick = () => { const c = $('#noteCard'); if (!c) return; c.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => { const i = $('#noteIn'); if (i) i.focus(); }, 450); };
+  }
+  // „Bitte melde dich“ – im Backoffice pro Bestellung eingeschaltet
+  const askOn = o => !!o.ask_contact_at && ['unbezahlt', 'bezahlt', 'fertig'].includes(o.status);
+  const askReplied = o => (o.notes || []).some(n => new Date(n.at) > new Date(o.ask_contact_at));
+  function askBox(o, ph) {
+    if (!askOn(o) || ph === 'done' || ph === 'gone') return '';
+    const label = o.number ? nr(o.number) : '';
+    const subj = encodeURIComponent(`Namenskugel ${label}`.trim());
+    if (askReplied(o)) return `<section class="ask-card done" role="status"><div class="ask-head">${I('check')}<h2>Danke für deine Nachricht!</h2></div>
+        <p>Ich habe sie bekommen und melde mich bei dir. Du kannst mir unten jederzeit noch etwas schreiben.</p></section>`;
+    return `<section class="ask-card" role="alert">
+        <div class="ask-head">${I('bell')}<h2>Bitte melde dich bei mir</h2></div>
+        <p>Ich möchte mit dir klären, wie deine ${o.items.length > 1 ? 'Kugeln' : 'Kugel'} zu dir ${o.items.length > 1 ? 'kommen' : 'kommt'}. Schreib mir kurz – am besten mit deiner <b>Telefonnummer oder E-Mail</b>, damit ich dir antworten kann.</p>
+        <div class="ask-actions">
+          ${ph !== 'pay' && (o.notes || []).length < 8 ? `<button class="btn" id="askWrite">${I('pencil')} Nachricht schreiben</button>` : ''}
+          <a class="btn ${ph !== 'pay' ? 'secondary' : ''}" href="mailto:${esc(contactMail())}?subject=${subj}">${I('mail')} E-Mail an mich</a>
+        </div>
+        <p class="ask-mail">${esc(contactMail())}${label ? ` · Bestellung <b class="num">${label}</b>` : ''}</p>
+      </section>`;
   }
   const itemsLines = o => `<div class="items-list">${o.items.map(it => `<div class="line">${motif(it.variant)}<span class="nm"><span class="scr">${esc(it.name)}</span></span><span class="vr">${esc(labelOf(it.variant))}</span></div>`).join('')}</div>`;
 
@@ -739,7 +761,7 @@
         <div class="ticket-cut"></div>
         <div class="ticket-bottom"><div class="steps">${steps.map(([l, k]) => `<div class="step ${k < cur ? 'done' : k === cur ? 'now' : ''}"><span class="dot">${k < cur ? I('check') : ''}</span><span>${l}</span></div>`).join('')}</div></div>
       </div>
-      ${am ? `<div class="later-box">${I('info')}<span><b>Der Weihnachtsmarkt ist vorbei</b>Deine Kugel ist noch nicht bei dir? Schreib mir unten eine Nachricht mit deiner E-Mail oder Telefonnummer – oder direkt an ${mailLink()}. Dann klären wir die Übergabe.</span></div>` : ''}
+      ${am && !askOn(o) ? `<div class="later-box">${I('info')}<span><b>Der Weihnachtsmarkt ist vorbei</b>Deine Kugel ist noch nicht bei dir? Schreib mir unten eine Nachricht mit deiner E-Mail oder Telefonnummer – oder direkt an ${mailLink()}. Dann klären wir die Übergabe.</span></div>` : ''}
       <div class="status-card" id="statusCard">${statusCard(o, ph)}</div>
       ${later ? `<div class="later-box">${I('info')}<span><b>Wichtig für ${esc(weekday(o.pickup_from))}</b>${o.pickup_until ? `Abholung ${spanTxt(o.pickup_from, o.pickup_until)} – bitte nicht später, dann endet der Markt. ` : ''}Merk dir deine Abholnummer <b class="num">${o.number ? nr(o.number) : ''}</b> – oder öffne einfach wieder diese Seite (gleiches Handy, gleicher Browser).</span></div>` : ''}
       <div class="section-title" style="margin-top:28px"><h2 style="font-size:24px">Deine Kugeln</h2><span>${lt ? 'Bezahlen freiwillig' : `${eur(o.total)} · ${o.collect ? 'noch offen' : 'bezahlt'}`}</span></div>
@@ -1029,7 +1051,7 @@
     if (!S.tokens.length || refreshing) return;
     refreshing = true;
     try {
-      const sig = o => o.status + '|' + o.items.map(i => i.status).join() + '|' + (o.eta || '') + '|' + o.ahead + '|' + o.can_cancel + '|' + o.collect + '|' + (o.notes || []).map(n => n.seen).join();
+      const sig = o => o.status + '|' + o.items.map(i => i.status).join() + '|' + (o.eta || '') + '|' + o.ahead + '|' + o.can_cancel + '|' + o.collect + '|' + (o.ask_contact_at || '') + '|' + (o.notes || []).map(n => n.seen).join();
       const prev = new Map(S.orders.map(o => [o.token, sig(o)]));
       const prevStatus = new Map(S.orders.map(o => [o.token, o.status]));
       const list = await rpc('get_orders', { p_tokens: S.tokens.map(x => x.t) });

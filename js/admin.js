@@ -25,6 +25,13 @@
   const orderNotes = o => ((S.data && S.data.notes) || []).filter(n => n.order_id === o.id);
   const msgChip = o => { const ns = orderNotes(o); if (!ns.length) return ''; const un = ns.filter(n => !n.seen).length;
     return ` <button class="stchip st-msg ${un ? 'unread' : ''}" data-msgs="${o.id}" title="${esc(ns[ns.length - 1].body)}">${I('pencil')} ${un ? `${un} neue Nachricht${un > 1 ? 'en' : ''}` : 'Nachricht'}</button>`; };
+  // „Bitte melden“: Kunde sieht auf seiner Bestellseite, dass er sich melden soll
+  const asked = o => !!(o && o.ask_contact_at);
+  const answered = o => asked(o) && orderNotes(o).some(n => new Date(n.at) > new Date(o.ask_contact_at));
+  const askOpen = o => ['unbezahlt', 'bezahlt', 'fertig'].includes(o.status);
+  const askBtn = o => !askOpen(o) ? '' : asked(o)
+    ? `<button class="btn small ask-btn on ${answered(o) ? 'ok' : ''}" data-ask="${o.id}" title="Kunde sieht „Bitte melde dich“. Klicken zum Ausschalten.">${I(answered(o) ? 'check' : 'bell')} ${answered(o) ? 'Hat sich gemeldet' : 'Melden angefragt'}</button>`
+    : `<button class="btn secondary small ask-btn" data-ask="${o.id}" title="Kunde sieht auf seiner Bestellseite: Bitte melde dich bei mir">${I('bell')} Bitte melden</button>`;
   const collectChip = o => o.collect ? ` <span class="stchip st-collect">${I('wallet')} noch kassieren ${eur(o.total)}</span>` : '';
   const mins = ms => Math.round(ms / 60000);
   const ago = d => { const m = mins(Date.now() - new Date(d)); return m < 1 ? 'gerade eben' : m < 60 ? `vor ${m} Min.` : `vor ${Math.floor(m / 60)} Std. ${m % 60} Min.`; };
@@ -394,7 +401,7 @@
     return `<article class="ocard ${S.fresh.has(o.id) ? 'new' : ''} ${o.pickup_later ? 'later' : ''}">
       <div class="ohead">${o.items.some(i => i.status === 'wartet') ? `<button class="ono ono-sel ${o.items.filter(i => i.status === 'wartet').every(i => S.sel.has(i.id)) ? 'on' : ''}" data-selall="${o.id}" title="Ganze Bestellung für die Platte auswählen">${ono(o)}</button>` : `<span class="ono">${ono(o)}</span>`}
         <div class="ometa">${isLate(o) ? `<b>nachbestellt ${dayTime(o.paid_at)}</b>${msgChip(o)} · ${o.item_count} ${o.item_count === 1 ? 'Kugel' : 'Kugeln'} · freiwillig${contactHtml(o)}</div>` : `<b>${o.collect ? 'bestellt' : 'bezahlt'} ${hhmm(o.paid_at)}</b>${collectChip(o)}${msgChip(o)} · ${o.item_count} ${o.item_count === 1 ? 'Kugel' : 'Kugeln'} · ${eur(o.total)}<br>${o.pickup_later ? `<span class="stchip st-later">Abholung ${esc(laterLbl(o))}</span>` : `Kunde sieht: fertig ca. ${hhmm(o.eta)}`}${o.paid_by === 'backoffice' ? ' · manuell angelegt/bezahlt' : o.paid_by === 'zettel' ? ' · Papier-Zettel' : ''}</div>`}
-        <button class="btn secondary small" data-open="${o.id}" title="Alle Möglichkeiten zu dieser Bestellung">Details</button>
+        <div class="ohead-btns">${askBtn(o)}<button class="btn secondary small" data-open="${o.id}" title="Alle Möglichkeiten zu dieser Bestellung">Details</button></div>
       </div>
       <div class="items">${o.items.map(i => i.status === 'wartet' ? `
         <div class="irow ${S.sel.has(i.id) ? 'sel' : ''}" data-sel="${i.id}">
@@ -456,13 +463,13 @@
     if (isLate(o)) return `<article class="ocard"><div class="rcard">
       <span class="ono">${ono(o)}</span>
       <div class="names"><b>${esc((o.items || []).map(i => i.name).join(', '))}</b><small><span class="stchip st-fertig">fertig</span> <span class="stchip st-later">Nachbestellung</span>${msgChip(o)} seit ${dayTime(o.ready_at)} · melden &amp; Übergabe absprechen</small>${contactHtml(o)}</div>
-      <div class="ractions"><button class="btn secondary small" data-open="${o.id}">Details</button>
+      <div class="ractions">${askBtn(o)}<button class="btn secondary small" data-open="${o.id}">Details</button>
       <button class="btn pine small" data-pick="${o.id}">${I('check')} Übergeben</button></div>
     </div></article>`;
     return `<article class="ocard"><div class="rcard">
       <span class="ono">${ono(o)}</span>
       <div class="names"><b>${esc((o.items || []).map(i => i.name).join(', '))}</b><small><span class="stchip st-fertig">abholbereit</span>${collectChip(o)}${msgChip(o)}${o.pickup_later ? ` <span class="stchip st-later">holt ${esc(laterLbl(o))} ab</span>` : ''} seit ${hhmm(o.ready_at)} · ${eur(o.total)} · ${o.slip ? 'Abholschein ' + ono(o) + ' zeigen lassen' : 'Handy-Bestellseite zeigen lassen'}</small></div>
-      <div class="ractions"><button class="btn secondary small" data-open="${o.id}">Details</button>
+      <div class="ractions">${askBtn(o)}<button class="btn secondary small" data-open="${o.id}">Details</button>
       <button class="btn pine small" data-pick="${o.id}">${I('check')} ${o.collect ? 'Kassiert &amp; abgeholt' : 'Als abgeholt markieren'}</button></div>
     </div></article>`;
   }
@@ -492,6 +499,7 @@
     on('#afterBtn', openSettings);
     on('#msgBtn', openMessages);
     on('[data-msgs]', el => openOrder(el.dataset.msgs));
+    on('[data-ask]', el => toggleAsk(el.dataset.ask));
     on('#waitBtn', openWaitCalc);
     on('#daysBtn', openDays);
     on('[data-selall]', el => {
@@ -624,6 +632,12 @@
     const all = $('#allSeen', dr); if (all) all.onclick = () => { close(); markSeen(notes.filter(n => !n.seen).map(n => n.id)); };
   }
 
+  async function toggleAsk(id) {
+    const o = S.data.orders.find(x => x.id === id); if (!o) return;
+    const on = !asked(o);
+    await act('admin_set_ask_contact', { p_order: o.id, p_on: on }, on ? `${ono(o)}: Kunde sieht jetzt „Bitte melde dich“` : `${ono(o)}: „Bitte melden“ aus`);
+  }
+
   // ---------- Bestellung: Details & alle Möglichkeiten ----------
   function openOrder(id) {
     const o = S.data.orders.find(x => x.id === id);
@@ -652,6 +666,10 @@
         </div>
         ${!isLate(o) && ['unbezahlt', 'bezahlt', 'fertig'].includes(o.status) && (o.pickup_later || hasLaterDay()) ? `<div class="od-pickup">${I('gift')}<span>${o.pickup_later ? `Abholung <b>${esc(laterLbl(o))}</b>` : 'Abholung <b>heute</b>'}</span>
           <button class="btn secondary small" id="odPickup">${o.pickup_later ? 'Doch heute abholen' : 'Auf ' + esc(nextLbl()) + ' verschieben'}</button></div>` : ''}
+        ${askOpen(o) ? `<div class="od-ask ${asked(o) ? 'on' : ''}"><div class="lbl"><b>${I('bell')} Kunde soll sich melden</b><small>${asked(o)
+          ? (answered(o) ? 'Der Kunde hat danach eine Nachricht geschickt (siehe unten). Wenn alles geklärt ist: ausschalten.' : `Seit ${dayTime(o.ask_contact_at)} sieht der Kunde oben auf seiner Bestellseite „Bitte melde dich bei mir“.`)
+          : 'Einschalten, wenn du keine Kontaktdaten hast: Der Kunde sieht auf seiner Bestellseite groß „Bitte melde dich bei mir“ – mit E-Mail und Nachrichtenfeld.'}</small></div>
+          <button class="switch" role="switch" aria-checked="${asked(o)}" id="odAsk" aria-label="Kunde soll sich melden"></button></div>` : ''}
         ${o.contact ? `<div class="group-title">Kontakt${isLate(o) ? ' · Bezahlen freiwillig (Richtwert ' + eur(o.total) + ')' : ''}</div><div class="od-contact">${contactHtml(o, true)}</div>` : ''}
         ${orderNotes(o).length ? `<div class="group-title">Nachrichten vom Kunden</div>
           <div class="od-notes">${orderNotes(o).slice().reverse().map(n => `<div class="od-note ${n.seen ? '' : 'unread'}"><p>${esc(n.body)}</p><small>${hhmm(n.at)} Uhr</small></div>`).join('')}</div>` : ''}
@@ -672,6 +690,8 @@
     markSeen(orderNotes(o).filter(n => !n.seen).map(n => n.id));
     dr.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); toast(`„${b.dataset.copy}“ kopiert`); } catch { toast('Kopieren nicht möglich', true); } });
     dr.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { close(); editItem(b.dataset.edit); });
+    const ak = $('#odAsk', dr);
+    if (ak) ak.onclick = () => { close(); toggleAsk(o.id); };
     const pu = $('#odPickup', dr);
     if (pu) pu.onclick = async () => { close(); await act('admin_set_pickup', { p_order: o.id, p_next: !o.pickup_later }, o.pickup_later ? `${ono(o)}: Abholung heute` : `${ono(o)}: Abholung ${nextLbl()}`); };
     dr.querySelectorAll('[data-act]').forEach(b => b.onclick = async () => {
