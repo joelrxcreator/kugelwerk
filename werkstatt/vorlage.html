@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Kugel-Generator · 3D-Druck & Laser</title>
+  <meta name="theme-color" content="#fffbf3">
+  <style>
+/*@@CSS@@*/
+  </style>
+</head>
+<body>
+  <header class="bar">
+    <div class="title">Kugel-Generator <small>3D-Druck &amp; Laser</small></div>
+    <div class="spacer"></div>
+    <button class="tbtn" id="schriftKnopf" type="button"></button>
+    <input id="schriftDatei" type="file" accept=".otf,.ttf,font/otf,font/ttf" hidden>
+  </header>
+
+  <main class="gen">
+    <section id="ohneSchrift" class="hinweis" hidden>
+      <h2>Einmalig: Schrift auswählen</h2>
+      <p>Wähle die Schrift-Datei <b>„Heartland Script“ (.otf oder .ttf)</b>. Sie bleibt nur hier im Browser auf diesem Computer und wird nirgends hochgeladen.</p>
+      <button class="btn" id="schriftWaehlen" type="button">Schrift-Datei wählen</button>
+    </section>
+
+    <section class="panel">
+      <div class="panel-kopf">
+        <h2>Was möchtest du machen?</h2>
+        <div class="seg" role="radiogroup" aria-label="Was möchtest du machen?">
+          <button type="button" role="radio" data-modus="3d">3D-Druck</button>
+          <button type="button" role="radio" data-modus="laser">Laser</button>
+          <button type="button" role="radio" data-modus="beides">Beides</button>
+        </div>
+      </div>
+      <div class="gruppen">
+        <div class="gruppe" id="gruppe3d">
+          <h3>3D-Druck <small>3MF für Bambu Studio · STL</small></h3>
+          <div class="optionen">
+            <label class="feld groesse" title="Ganze Kugel kleiner machen – druckt schneller. Verbindungen bleiben mindestens 0,8 mm.">Größe <input id="groesse" type="range" min="60" max="100" step="5"> <b id="groesseWert"></b></label>
+            <label class="feld">Dicke <input id="hoehe" type="number" min="2" max="10" step="0.5" inputmode="decimal"> mm</label>
+            <label class="haken"><input type="checkbox" id="farbig"> Teile farbig zeigen</label>
+          </div>
+          <p class="klein" id="kleinHinweis" hidden>Unter 75 %: erst eine Probe drucken – die Schrift wird dünn.</p>
+        </div>
+        <div class="gruppe" id="gruppeLaser">
+          <h3>Laser <small>SVG für LightBurn</small></h3>
+          <div class="optionen">
+            <div class="seg" role="radiogroup" aria-label="Was macht der Laser?">
+              <button type="button" role="radio" data-art="gravur">Gravieren</button>
+              <button type="button" role="radio" data-art="schnitt">Ausschneiden</button>
+            </div>
+            <div class="seg" id="formWahl" role="radiogroup" aria-label="Form">
+              <button type="button" role="radio" data-form="kreis">Runde Scheibe</button>
+              <button type="button" role="radio" data-form="kugel">Kugel mit Kappe</button>
+            </div>
+            <label class="feld">Größe <input id="durchmesser" type="number" min="40" max="200" step="1" inputmode="numeric"> mm</label>
+            <label class="haken" id="mitMotivBox"><input type="checkbox" id="mitMotiv"> Motive mit gravieren</label>
+            <label class="haken" id="ausschneidenBox"><input type="checkbox" id="ausschneiden"> Scheibe auch ausschneiden</label>
+          </div>
+          <p class="klein" id="erklaerung"></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-kopf">
+        <h2>Namen <small id="anzahl"></small></h2>
+      </div>
+      <div id="zeilen"></div>
+      <div class="zeilen-aktionen">
+        <button class="btn secondary small" id="plus" type="button">+ Kugel</button>
+        <select id="motivAlle" class="klein-select" aria-label="Motiv für alle Kugeln"></select>
+        <button class="btn ghost" id="alleWeg" type="button">Alle löschen</button>
+      </div>
+      <details class="liste" id="listeBox">
+        <summary>Viele Namen auf einmal einfügen</summary>
+        <p class="klein">Ein Name pro Zeile. Wer ein anderes Motiv will, schreibt es mit Komma dahinter, z. B. <b>Emma, Herzen</b>.</p>
+        <textarea id="liste" rows="6" placeholder="Emma&#10;Paul, Sterne&#10;Mia, Pfoten"></textarea>
+        <div class="zeilen-aktionen">
+          <label class="feld">Motiv <select id="listeMotiv" class="klein-select"></select></label>
+          <button class="btn small" id="listeOk" type="button">Zur Liste hinzufügen</button>
+        </div>
+      </details>
+    </section>
+
+    <section>
+      <div id="karten" class="karten"></div>
+      <p class="klein leer" id="leer">Sobald du oben einen Namen eingibst, erscheint hier die Vorschau.</p>
+    </section>
+
+    <details class="hinweis anleitung">
+      <summary>So geht’s weiter</summary>
+      <h3>3D-Druck</h3>
+      <ol>
+        <li><b>3MF</b> in Bambu Studio öffnen → slicen → drucken. Pro Druckplatte (P1S) gibt es eine eigene 3MF-Datei – bei vielen Kugeln also mehrere.</li>
+        <li><b>STL</b> geht in jedem anderen Slicer (eine Datei pro Kugel).</li>
+        <li>Die Kugeln liegen <b>umgedreht</b> (Schauseite unten auf der Platte) – das ist richtig so. Empfohlen: Düse 0,4 mm, Schicht 0,2 mm.</li>
+      </ol>
+      <h3>Laser (LightBurn)</h3>
+      <ol>
+        <li>Datei öffnen: <b>Datei → Importieren</b> (oder einfach ins Fenster ziehen). Die Größe stimmt schon (Millimeter).</li>
+        <li>Die Farben sind die Ebenen:
+          <ul>
+            <li><span class="punkt schwarz"></span><b>Schwarz = Gravieren</b> → Modus „Füllen“</li>
+            <li><span class="punkt rot"></span><b>Rot = Ausschneiden</b> → Modus „Linie“</li>
+            <li><span class="punkt blau"></span><b>Blau = nur Hilfslinie</b> (Umriss zum Ausrichten) → „Ausgabe“ ausschalten</li>
+          </ul>
+        </li>
+        <li>Leistung und Geschwindigkeit wie immer für dein Holz einstellen. Mehrere Kugeln liegen nebeneinander und lassen sich einzeln verschieben.</li>
+      </ol>
+    </details>
+  </main>
+
+  <div class="leiste">
+    <div class="leiste-innen">
+      <span id="leisteText" class="leiste-text"></span>
+      <div class="spacer"></div>
+      <button class="btn secondary small" id="laden3mf" type="button" title="Für Bambu Studio – eine Datei pro Druckplatte">3MF</button>
+      <button class="btn secondary small" id="ladenStl" type="button" title="Jede Kugel als eigene STL (bei mehreren als ZIP)">STL</button>
+      <button class="btn secondary small" id="ladenSvg" type="button" title="Alle Kugeln in einer SVG für LightBurn">SVG</button>
+      <button class="btn pine small" id="ladenAlles" type="button" title="Alle Dateien auf einmal als ZIP"><span class="lang">Alles herunterladen (ZIP)</span><span class="kurz">Alles (ZIP)</span></button>
+    </div>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script id="lib-clipper">
+/*@@CLIPPER@@*/
+  </script>
+  <script id="lib-opentype">
+/*@@OPENTYPE@@*/
+  </script>
+  <script id="lib-earcut">
+/*@@EARCUT@@*/
+  </script>
+  <script id="app-code">
+/*@@APP@@*/
+  </script>
+</body>
+</html>
